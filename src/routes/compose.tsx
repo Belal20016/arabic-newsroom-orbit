@@ -57,7 +57,7 @@ function Composer() {
 
   const fillFromBody = () => {
     const text = [title, htmlToText(body)].filter(Boolean).join("\n\n");
-    if (!text) return toast.info("اكتب العنوان أو نص الخبر أولاً.");
+    if (!text) { toast.info("اكتب العنوان أو نص الخبر أولاً."); return; }
     setCaptions((c) => {
       const next = { ...c };
       for (const p of platforms) next[p] = p === "x" ? text.slice(0, 280) : text;
@@ -80,7 +80,7 @@ function Composer() {
     if (!asDraft) {
       const errs = validateComposer(state);
       setErrors(errs);
-      if (errs.length) return toast.error("راجع الملاحظات قبل المتابعة.");
+      if (errs.length) { toast.error("راجع الملاحظات قبل المتابعة."); return; }
     }
     // Real publishing will go through a server function calling official APIs.
     toast.success(asDraft ? "تم حفظ المسودة في هذه الجلسة." : "المنشور جاهز. النشر الفعلي غير مفعّل حتى ربط الحسابات الرسمية.", { duration: 5000 });
