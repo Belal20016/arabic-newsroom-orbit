@@ -28,5 +28,17 @@ export function validateComposer(s: ComposerState, now: Date = new Date()): stri
   return errors;
 }
 
+const ENTITIES: Record<string, string> = { nbsp: " ", lt: "<", gt: ">", quot: '"', "#39": "'", amp: "&" };
+
 export const htmlToText = (html: string) =>
-  html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h\d)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  html
+    // A trailing <br> inside a non-empty block adds no visible line.
+    .replace(/([^>])<br\s*\/?>(?=<\/(?:div|p|li|h\d|blockquote)>)/gi, "$1")
+    // Both the start and the end of a block break the line; adjacent boundaries count once.
+    .replace(/(?:<\/?(?:div|p|li|ul|ol|h\d|blockquote)\b[^>]*>)+/gi, "\u0001")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/\u0001/g, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(nbsp|lt|gt|quot|#39|amp);/g, (_, name: string) => ENTITIES[name] ?? "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();

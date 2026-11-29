@@ -61,17 +61,17 @@ export const repository = {
   },
 
   async reschedulePost(id: string, title: string, scheduledAt: string) {
-    check(await supabase.from("posts").update({ scheduled_at: scheduledAt, status: "scheduled", updated_at: new Date().toISOString() }).eq("id", id));
+    check(await supabase.from("posts").update({ scheduled_at: scheduledAt, status: "scheduled", updated_at: new Date().toISOString() }).eq("id", id).select("id").single());
     await log("schedule", `تغيير موعد: ${title || "منشور"}`, id);
   },
 
   async setPostStatus(id: string, title: string, status: "draft" | "ready") {
-    check(await supabase.from("posts").update({ status, ...(status === "draft" ? { scheduled_at: null } : {}), updated_at: new Date().toISOString() }).eq("id", id));
+    check(await supabase.from("posts").update({ status, ...(status === "draft" ? { scheduled_at: null } : {}), updated_at: new Date().toISOString() }).eq("id", id).select("id").single());
     await log(status === "draft" ? "draft" : "ready", status === "draft" ? `إعادة إلى المسودات: ${title}` : `تحديد كجاهز: ${title}`, id);
   },
 
   async deletePost(id: string, title: string) {
-    check(await supabase.from("posts").delete().eq("id", id));
+    check(await supabase.from("posts").delete().eq("id", id).select("id").single());
     await log("delete", `حذف منشور: ${title || "بدون عنوان"}`);
   },
 
@@ -84,7 +84,7 @@ export const repository = {
   },
 
   async updateAccount(id: string, patch: { displayName: string; handle: string; notes: string }, platformName: string) {
-    check(await supabase.from("social_accounts").update({ display_name: patch.displayName, handle: patch.handle, notes: patch.notes, updated_at: new Date().toISOString() }).eq("id", id));
+    check(await supabase.from("social_accounts").update({ display_name: patch.displayName, handle: patch.handle, notes: patch.notes, updated_at: new Date().toISOString() }).eq("id", id).select("id").single());
     await log("account", `تحديث بيانات حساب ${platformName}`);
   },
 
@@ -105,16 +105,19 @@ export const repository = {
       const path = `${u.id}/${crypto.randomUUID()}.${ext}`;
       const up = await supabase.storage.from(BUCKET).upload(path, f, { contentType: f.type });
       if (up.error) throw new Error(`تعذّر رفع ${f.name}: ${up.error.message}`);
-      const row = check(await supabase.from("media_assets").insert({ kind, name: f.name, storage_path: path, size_kb: Math.max(1, Math.round(f.size / 1024)), uploaded_by: u.id }).select("id").single());
-      ids.push(row.id);
+      const res = await supabase.from("media_assets").insert({ kind, name: f.name, storage_path: path, size_kb: Math.max(1, Math.round(f.size / 1024)), uploaded_by: u.id }).select("id").single();
+      // Don't leave an orphaned file in storage when its record can't be saved.
+      if (res.error) await supabase.storage.from(BUCKET).remove([path]);
+      ids.push(check(res).id);
     }
     if (files.length) await log("media", files.length === 1 ? `رفع ملف: ${files[0]?.name ?? ""}` : `رفع ${files.length} ملفات وسائط`);
     return ids;
   },
 
   async deleteMedia(asset: MediaAsset) {
-    await supabase.storage.from(BUCKET).remove([asset.storagePath]);
-    check(await supabase.from("media_assets").delete().eq("id", asset.id));
+    const removed = await supabase.storage.from(BUCKET).remove([asset.storagePath]);
+    if (removed.error) throw new Error(removed.error.message);
+    check(await supabase.from("media_assets").delete().eq("id", asset.id).select("id").single());
     await log("delete", `حذف ملف: ${asset.name}`);
   },
 
