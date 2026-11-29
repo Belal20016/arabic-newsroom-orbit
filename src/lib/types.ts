@@ -1,8 +1,9 @@
-// Domain types shared by the UI. They mirror the future Supabase tables
-// (posts, post_targets, social_accounts, media_assets, publish_logs).
+// Domain types shared by the UI. They mirror the Lovable Cloud tables
+// (posts, social_accounts, media_assets, activity_log).
 export type PlatformId = "facebook" | "instagram" | "x" | "telegram";
 
-export type PostStatus = "draft" | "scheduled" | "published" | "failed";
+/** "ready" = approved for immediate publishing, waiting for official API connection. */
+export type PostStatus = "draft" | "scheduled" | "ready" | "published" | "failed";
 
 export interface Platform {
   id: PlatformId;
@@ -17,17 +18,17 @@ export interface SocialAccount {
   handle: string;
   /** Always "not_connected" until official OAuth is wired. */
   connection: "not_connected" | "connected" | "expired";
-  followers: number | null;
+  notes: string;
 }
 
 export interface MediaAsset {
   id: string;
   kind: "image" | "video";
   name: string;
+  storagePath: string;
   url: string;
   sizeKb: number;
   createdAt: string;
-  durationSec?: number;
 }
 
 export interface Post {
@@ -43,18 +44,13 @@ export interface Post {
   author: string;
 }
 
-export interface PublishLog {
-  id: string;
-  postTitle: string;
-  platform: PlatformId;
-  status: "success" | "failed";
-  at: string;
-  message: string;
-}
+export type ActivityKind = "draft" | "schedule" | "media" | "failed" | "success" | "ready" | "delete" | "account";
 
 export interface ActivityItem {
   id: string;
   text: string;
   at: string;
-  kind: "draft" | "schedule" | "media" | "failed" | "success";
+  kind: ActivityKind;
+  actor: string;
+  postId: string | null;
 }

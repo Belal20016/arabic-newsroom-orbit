@@ -14,4 +14,5 @@ export const STATUS_LABEL = {
   scheduled: "مجدول",
   published: "منشور",
   failed: "فشل",
+  ready: "جاهز للنشر",
 } as const;
