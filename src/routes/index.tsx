@@ -31,15 +31,15 @@ export const Route = createFileRoute("/")({
   component: Dashboard,
 });
 
-const KIND_ICON = { draft: FileText, schedule: CalendarClock, media: ImageIcon, failed: AlertTriangle, success: CheckCircle2 };
-const KIND_CLS = { draft: "text-muted-foreground", schedule: "text-primary", media: "text-chart-4", failed: "text-destructive", success: "text-success" };
+const KIND_ICON = { draft: FileText, schedule: CalendarClock, media: ImageIcon, failed: AlertTriangle, success: CheckCircle2, ready: CheckCircle2, delete: AlertTriangle, account: Share2 };
+const KIND_CLS = { draft: "text-muted-foreground", schedule: "text-primary", media: "text-chart-4", failed: "text-destructive", success: "text-success", ready: "text-primary", delete: "text-muted-foreground", account: "text-muted-foreground" };
 
 function Dashboard() {
   const { data: posts } = useSuspenseQuery(postsQuery);
   const { data: activity } = useSuspenseQuery(activityQuery);
   const { data: accounts } = useSuspenseQuery(accountsQuery);
   const { data: media } = useSuspenseQuery(mediaQuery);
-  const now = new Date("2026-11-28T00:00:00Z").getTime();
+  const now = Date.now();
   const upcoming = posts
     .filter((p) => p.status === "scheduled" && p.scheduledAt && new Date(p.scheduledAt).getTime() >= now)
     .sort((a, b) => (a.scheduledAt ?? "").localeCompare(b.scheduledAt ?? ""));

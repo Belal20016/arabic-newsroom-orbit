@@ -14,8 +14,9 @@ async function currentUser() {
   return { id: u.id, name: String(name) };
 }
 
-function check<T>(res: { data: T; error: { message: string } | null }): T {
+function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
+  if (res.data === null) throw new Error("لا توجد بيانات.");
   return res.data;
 }
 

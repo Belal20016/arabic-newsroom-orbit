@@ -33,7 +33,7 @@ export const runAssistant = createServerFn({ method: "POST" })
           "أنت محرر رقمي في غرفة أخبار عربية (عربي 365). اكتب بالعربية الفصحى الواضحة. لا تخترع حقائق أو أرقاماً أو أسماء غير موجودة في النص. لا تستخدم تنسيق Markdown الثقيل؛ نص عادي مع أسطر.",
         input: `المهمة: ${TASKS[data.task]}\nالمنصة: ${PLATFORM[data.platform]}\nالأسلوب: ${TONES[data.tone]}\n\nالنص:\n${data.text}`,
       });
-      const text = res.output_text ?? "";
+      const text = JSON.stringify(res.output ?? []).length ? extractText(res.output) : "";
       if (!text.trim()) return { ok: false as const, error: "لم يُرجع المساعد أي نص. حاول مرة أخرى." };
       return { ok: true as const, text: text.trim() };
     } catch (e) {
@@ -43,3 +43,13 @@ export const runAssistant = createServerFn({ method: "POST" })
       return { ok: false as const, error: "تعذّر تشغيل المساعد الآن. حاول مرة أخرى." };
     }
   });
+
+function extractText(output: unknown): string {
+  if (!Array.isArray(output)) return "";
+  const parts: string[] = [];
+  for (const item of output as Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }>) {
+    if (item.type !== "message" || !Array.isArray(item.content)) continue;
+    for (const c of item.content) if (c.type === "output_text" && typeof c.text === "string") parts.push(c.text);
+  }
+  return parts.join("\n");
+}
