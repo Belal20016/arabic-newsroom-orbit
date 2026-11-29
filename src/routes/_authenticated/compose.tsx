@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { repository } from "@/lib/repository";
 import { CalendarClock, Check, Copy, Film, ImagePlus, Send, Trash2, Upload, X as XIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -17,7 +19,7 @@ import { mediaQuery } from "@/lib/queries";
 import type { PlatformId } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/compose")({
+export const Route = createFileRoute("/_authenticated/compose")({
   head: () => ({
     meta: [
       { title: "إنشاء منشور | ARABI365 STUDIO" },
@@ -32,7 +34,7 @@ export const Route = createFileRoute("/compose")({
   component: Composer,
 });
 
-interface Attached { id: string; kind: "image" | "video"; url: string; name: string; local: boolean }
+interface Attached { id: string; kind: "image" | "video"; url: string; name: string; local: boolean; file?: File }
 
 function Composer() {
   const { data: library } = useSuspenseQuery(mediaQuery);
@@ -70,20 +72,42 @@ function Composer() {
     if (!files) return;
     const items: Attached[] = Array.from(files)
       .filter((f) => f.type.startsWith("image/") || f.type.startsWith("video/"))
-      .map((f, i) => ({ id: `local-${Date.now()}-${i}`, kind: f.type.startsWith("video/") ? "video" : "image", url: URL.createObjectURL(f), name: f.name, local: true }));
+      .map((f, i) => ({ id: `local-${Date.now()}-${i}`, kind: f.type.startsWith("video/") ? "video" : "image", url: URL.createObjectURL(f), name: f.name, local: true, file: f }));
     setMedia((m) => [...m, ...items]);
   };
 
   const state = { platforms, captions, mediaCount: media.length, mode, scheduledAt };
 
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const save = useMutation({
+    mutationFn: async (asDraft: boolean) => {
+      const files = media.filter((m) => m.local && m.file).map((m) => m.file as File);
+      const uploadedIds = files.length ? await repository.uploadMedia(files) : [];
+      const libraryIds = media.filter((m) => !m.local).map((m) => m.id);
+      const status = asDraft ? "draft" : mode === "now" ? "ready" : "scheduled";
+      return repository.createPost({
+        title, body, platforms, captions, mediaIds: [...libraryIds, ...uploadedIds], status,
+        scheduledAt: status === "scheduled" ? new Date(scheduledAt).toISOString() : null,
+      });
+    },
+    onSuccess: async (post) => {
+      await Promise.all(["posts", "activity", "media"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
+      toast.success(post.status === "draft" ? "تم حفظ المسودة." : post.status === "scheduled" ? "تمت جدولة المنشور وحفظه." : "تم حفظ المنشور كجاهز للنشر. النشر الفعلي يبدأ بعد ربط الحسابات الرسمية.", { duration: 6000 });
+      navigate({ to: post.status === "scheduled" ? "/calendar" : "/history" });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "تعذّر الحفظ."),
+  });
+
   const submit = (asDraft: boolean) => {
-    if (!asDraft) {
+    if (asDraft) {
+      if (!title.trim() && !htmlToText(body) && platforms.every((p) => !(captions[p] ?? "").trim())) { toast.info("اكتب شيئاً قبل حفظ المسودة."); return; }
+    } else {
       const errs = validateComposer(state);
       setErrors(errs);
       if (errs.length) { toast.error("راجع الملاحظات قبل المتابعة."); return; }
     }
-    // Real publishing will go through a server function calling official APIs.
-    toast.success(asDraft ? "تم حفظ المسودة في هذه الجلسة." : "المنشور جاهز. النشر الفعلي غير مفعّل حتى ربط الحسابات الرسمية.", { duration: 5000 });
+    save.mutate(asDraft);
   };
 
   return (
@@ -191,8 +215,8 @@ function Composer() {
               </ul>
             )}
             <div className="mt-4 flex flex-col gap-2">
-              <Button onClick={() => submit(false)} className="bg-gradient-primary">{mode === "now" ? "نشر الآن" : "جدولة المنشور"}</Button>
-              <Button variant="secondary" onClick={() => submit(true)}>حفظ كمسودة</Button>
+              <Button onClick={() => submit(false)} disabled={save.isPending} className="bg-gradient-primary">{save.isPending ? "جارٍ الحفظ…" : mode === "now" ? "اعتماد للنشر الفوري" : "جدولة المنشور"}</Button>
+              <Button variant="secondary" disabled={save.isPending} onClick={() => submit(true)}>حفظ كمسودة</Button>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">لن يُنشر أي محتوى فعلياً قبل ربط الحسابات عبر الواجهات الرسمية.</p>
           </section>
@@ -205,6 +229,7 @@ function Composer() {
         <DialogContent className="max-w-2xl">
           <DialogHeader><DialogTitle>اختر من مكتبة الوسائط</DialogTitle></DialogHeader>
           <div className="grid max-h-[60vh] grid-cols-3 gap-3 overflow-y-auto sm:grid-cols-4">
+            {library.length === 0 && <p className="col-span-full py-8 text-center text-sm text-muted-foreground">المكتبة فارغة. ارفع ملفات من صفحة مكتبة الوسائط أو من زر «رفع ملف».</p>}
             {library.map((m) => {
               const picked = media.some((x) => x.id === m.id);
               return (

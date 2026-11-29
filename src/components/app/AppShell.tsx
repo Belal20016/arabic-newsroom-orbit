@@ -1,11 +1,14 @@
-import { Link, useRouterState } from "@tanstack/react-router";
-import { BarChart3, CalendarDays, History, Image, LayoutDashboard, Menu, PenSquare, Share2, Sparkles } from "lucide-react";
+import { Link, useNavigate, useRouteContext, useRouterState } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Logo } from "./Logo";
+import { BarChart3, CalendarDays, History, Image, LayoutDashboard, LogOut, Menu, PenSquare, Share2, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 const NAV = [
-  { to: "/", label: "لوحة التحكم", icon: LayoutDashboard },
+  { to: "/dashboard", label: "لوحة التحكم", icon: LayoutDashboard },
   { to: "/compose", label: "إنشاء منشور", icon: PenSquare },
   { to: "/calendar", label: "تقويم النشر", icon: CalendarDays },
   { to: "/media", label: "مكتبة الوسائط", icon: Image },
@@ -15,16 +18,31 @@ const NAV = [
   { to: "/accounts", label: "الحسابات", icon: Share2 },
 ] as const;
 
-function Brand() {
+function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex items-center gap-3 px-2">
-      <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-primary font-bold text-primary-foreground shadow-elegant">
-        365
-      </div>
-      <div className="leading-tight">
-        <div className="font-bold tracking-wide" dir="ltr">ARABI365</div>
-        <div className="text-xs text-muted-foreground" dir="ltr">STUDIO</div>
-      </div>
+    <Link to="/dashboard" className="flex items-center gap-3 px-2" aria-label="ARABI365 STUDIO">
+      <Logo priority imgClassName={compact ? "h-6" : "h-8"} className={compact ? "px-2 py-1.5" : undefined} />
+      <span className="text-[11px] font-semibold tracking-[0.25em] text-muted-foreground" dir="ltr">STUDIO</span>
+    </Link>
+  );
+}
+
+function UserBox() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { user } = useRouteContext({ from: "/_authenticated" });
+  const signOut = async () => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  };
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-sidebar-border bg-sidebar-accent/40 p-3">
+      <span className="min-w-0 truncate text-xs text-muted-foreground" dir="ltr">{user.email}</span>
+      <button onClick={signOut} className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs hover:bg-accent" aria-label="تسجيل الخروج">
+        <LogOut className="size-3.5" /> خروج
+      </button>
     </div>
   );
 }
@@ -34,7 +52,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav className="mt-8 flex flex-col gap-1">
       {NAV.map((item) => {
-        const active = item.to === "/" ? path === "/" : path.startsWith(item.to);
+        const active = path.startsWith(item.to);
         return (
           <Link
             key={item.to}
@@ -61,13 +79,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="fixed inset-y-0 right-0 hidden w-64 border-l border-sidebar-border bg-sidebar p-4 lg:block">
         <Brand />
         <NavList />
-        <div className="absolute inset-x-4 bottom-4 rounded-xl border border-sidebar-border bg-sidebar-accent/40 p-3 text-xs text-muted-foreground">
-          وضع العرض: النشر الفعلي غير مفعّل حتى ربط الحسابات الرسمية.
+        <div className="absolute inset-x-4 bottom-4 space-y-2">
+          <p className="rounded-xl border border-sidebar-border bg-sidebar-accent/40 p-3 text-xs text-muted-foreground">النشر الفعلي غير مفعّل حتى ربط الحسابات الرسمية.</p>
+          <UserBox />
         </div>
       </aside>
 
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background/85 px-4 py-3 backdrop-blur lg:hidden">
-        <Brand />
+        <Brand compact />
         <button onClick={() => setOpen(true)} className="rounded-lg p-2 hover:bg-accent" aria-label="القائمة">
           <Menu className="size-5" />
         </button>
@@ -77,6 +96,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <SheetTitle className="sr-only">القائمة</SheetTitle>
           <Brand />
           <NavList onNavigate={() => setOpen(false)} />
+          <div className="mt-6"><UserBox /></div>
         </SheetContent>
       </Sheet>
 

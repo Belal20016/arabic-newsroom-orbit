@@ -68,6 +68,8 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-primary-glow: var(--primary-glow);
+  --color-brand-navy: var(--brand-navy);
+  --color-logo-plate: var(--logo-plate);
   --color-brand-facebook: var(--brand-facebook);
   --color-brand-instagram: var(--brand-instagram);
   --color-brand-x: var(--brand-x);
@@ -84,20 +86,20 @@
 
 :root {
   --radius: 0.75rem;
-  --background: oklch(0.17 0.025 260);
+  --background: oklch(0.17 0.03 245);
   --foreground: oklch(0.95 0.008 250);
-  --card: oklch(0.215 0.028 258);
+  --card: oklch(0.215 0.035 245);
   --card-foreground: oklch(0.95 0.008 250);
-  --popover: oklch(0.23 0.03 258);
+  --popover: oklch(0.23 0.035 245);
   --popover-foreground: oklch(0.95 0.008 250);
-  --primary: oklch(0.68 0.15 245);
-  --primary-foreground: oklch(0.16 0.03 260);
-  --primary-glow: oklch(0.76 0.13 220);
-  --secondary: oklch(0.27 0.025 258);
+  --primary: oklch(0.6 0.235 28);
+  --primary-foreground: oklch(0.99 0 0);
+  --primary-glow: oklch(0.52 0.21 27);
+  --secondary: oklch(0.3 0.07 245);
   --secondary-foreground: oklch(0.93 0.01 250);
   --muted: oklch(0.255 0.022 258);
   --muted-foreground: oklch(0.7 0.02 255);
-  --accent: oklch(0.29 0.035 255);
+  --accent: oklch(0.29 0.06 245);
   --accent-foreground: oklch(0.96 0.01 250);
   --destructive: oklch(0.64 0.2 25);
   --destructive-foreground: oklch(0.98 0 0);
@@ -107,26 +109,29 @@
   --warning-foreground: oklch(0.2 0.04 80);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.68 0.15 245);
-  --chart-1: oklch(0.68 0.15 245);
+  --ring: oklch(0.6 0.235 28);
+  --chart-1: oklch(0.6 0.235 28);
   --chart-2: oklch(0.72 0.15 155);
   --chart-3: oklch(0.8 0.14 80);
   --chart-4: oklch(0.65 0.2 320);
-  --chart-5: oklch(0.7 0.16 30);
-  --sidebar: oklch(0.145 0.022 262);
+  --chart-5: oklch(0.62 0.12 245);
+  --sidebar: oklch(0.15 0.035 245);
   --sidebar-foreground: oklch(0.88 0.01 250);
-  --sidebar-primary: oklch(0.68 0.15 245);
-  --sidebar-primary-foreground: oklch(0.16 0.03 260);
-  --sidebar-accent: oklch(0.23 0.03 258);
+  --sidebar-primary: oklch(0.6 0.235 28);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.24 0.05 245);
   --sidebar-accent-foreground: oklch(0.97 0.01 250);
   --sidebar-border: oklch(1 0 0 / 7%);
-  --sidebar-ring: oklch(0.68 0.15 245);
+  --sidebar-ring: oklch(0.6 0.235 28);
   --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-glow));
   --shadow-elegant: 0 12px 32px -14px color-mix(in oklab, var(--primary) 45%, transparent);
   --brand-facebook: oklch(0.58 0.19 260);
   --brand-instagram: oklch(0.63 0.22 0);
   --brand-x: oklch(0.92 0 0);
   --brand-telegram: oklch(0.7 0.13 230);
+  /* Logo reference colors: red #FF0000 (primary), navy #003056 (secondary). */
+  --brand-navy: oklch(0.32 0.08 245);
+  --logo-plate: oklch(0.99 0 0);
   color-scheme: dark;
 }
 
