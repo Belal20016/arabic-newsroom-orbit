@@ -21,7 +21,7 @@ const NAV = [
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link to="/dashboard" className="flex items-center gap-3 px-2" aria-label="ARABI365 STUDIO">
-      <Logo priority imgClassName={compact ? "h-6" : "h-8"} className={compact ? "px-2 py-1.5" : undefined} />
+      <Logo priority imgClassName={compact ? "h-6" : "h-8"} className={compact ? "px-2 py-1.5" : ""} />
       <span className="text-[11px] font-semibold tracking-[0.25em] text-muted-foreground" dir="ltr">STUDIO</span>
     </Link>
   );
