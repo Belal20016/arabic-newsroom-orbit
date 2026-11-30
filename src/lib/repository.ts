@@ -1,6 +1,7 @@
 // Data access layer. Every screen reads and writes through these functions,
 // using the browser Supabase client (RLS: signed-in team members only).
 import { supabase } from "@/integrations/supabase/client";
+import { sanitizeHtml } from "./sanitize";
 import type { ActivityItem, ActivityKind, MediaAsset, PlatformId, Post, PostStatus, SocialAccount } from "./types";
 
 const BUCKET = "media";
@@ -14,8 +15,14 @@ async function currentUser() {
   return { id: u.id, name: String(name) };
 }
 
-function check<T>(res: { data: T; error: { message: string } | null }): NonNullable<T> {
-  if (res.error) throw new Error(res.error.message);
+const DENIED = "ليست لديك صلاحية لهذه العملية، أو أن العنصر لم يعد موجوداً.";
+
+function check<T>(res: { data: T; error: { message: string; code?: string } | null }): NonNullable<T> {
+  if (res.error) {
+    // PGRST116 = zero rows after RLS filtering; 42501 = policy violation.
+    if (res.error.code === "PGRST116" || res.error.code === "42501" || /row-level security/i.test(res.error.message)) throw new Error(DENIED);
+    throw new Error(res.error.message);
+  }
   if (res.data === null) throw new Error("لا توجد بيانات.");
   return res.data as NonNullable<T>;
 }
@@ -51,12 +58,21 @@ export const repository = {
 
   async createPost(input: PostInput): Promise<Post> {
     const row = check(await supabase.from("posts").insert({
-      title: input.title, body: input.body, platforms: input.platforms, captions: input.captions,
+      title: input.title, body: sanitizeHtml(input.body), platforms: input.platforms, captions: input.captions,
       media_ids: input.mediaIds, status: input.status, scheduled_at: input.scheduledAt,
     }).select("*").single());
     const label = input.title || "منشور بدون عنوان";
     await log(input.status === "draft" ? "draft" : input.status === "scheduled" ? "schedule" : "ready",
       input.status === "draft" ? `حفظ مسودة: ${label}` : input.status === "scheduled" ? `جدولة منشور: ${label}` : `منشور جاهز للنشر الفوري: ${label}`, row.id);
+    return toPost(row);
+  },
+
+  async updatePost(id: string, input: PostInput): Promise<Post> {
+    const row = check(await supabase.from("posts").update({
+      title: input.title, body: sanitizeHtml(input.body), platforms: input.platforms, captions: input.captions,
+      media_ids: input.mediaIds, status: input.status, scheduled_at: input.scheduledAt, updated_at: new Date().toISOString(),
+    }).eq("id", id).select("*").single());
+    await log(input.status === "scheduled" ? "schedule" : input.status === "ready" ? "ready" : "draft", `تعديل منشور: ${input.title || "منشور بدون عنوان"}`, id);
     return toPost(row);
   },
 
