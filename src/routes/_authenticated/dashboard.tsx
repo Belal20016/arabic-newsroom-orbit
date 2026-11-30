@@ -123,7 +123,7 @@ function Dashboard() {
               <PlatformIcon platform={a.platform} />
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{PLATFORMS[a.platform].name}</p>
-                <p className="text-xs text-muted-foreground">غير متصل</p>
+                <p className="text-xs text-muted-foreground">{a.connection === "connected" ? "متصل" : a.connection === "expired" ? "انتهت الصلاحية" : "غير متصل"}</p>
               </div>
             </div>
           ))}

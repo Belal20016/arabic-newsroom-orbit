@@ -3,7 +3,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { useNavigate } from "@tanstack/react-router";
 import { repository } from "@/lib/repository";
 import { CalendarClock, Check, Copy, Film, ImagePlus, Send, Trash2, Upload, X as XIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -49,7 +49,9 @@ function Composer() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
 
-  useEffect(() => () => media.filter((m) => m.local).forEach((m) => URL.revokeObjectURL(m.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Every preview URL created here, released when the page closes.
+  const objectUrls = useRef<string[]>([]);
+  useEffect(() => () => objectUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
   useEffect(() => {
     if (!platforms.includes(activeTab) && platforms[0]) setActiveTab(platforms[0]);
@@ -70,9 +72,12 @@ function Composer() {
 
   const onFiles = (files: FileList | null) => {
     if (!files) return;
-    const items: Attached[] = Array.from(files)
-      .filter((f) => f.type.startsWith("image/") || f.type.startsWith("video/"))
+    const accepted = Array.from(files).filter((f) => f.type.startsWith("image/") || f.type.startsWith("video/"));
+    if (accepted.some((f) => f.size > 50 * 1024 * 1024)) toast.error("الحد الأقصى لحجم الملف 50 ميغابايت.");
+    const items: Attached[] = accepted
+      .filter((f) => f.size <= 50 * 1024 * 1024)
       .map((f, i) => ({ id: `local-${Date.now()}-${i}`, kind: f.type.startsWith("video/") ? "video" : "image", url: URL.createObjectURL(f), name: f.name, local: true, file: f }));
+    objectUrls.current.push(...items.map((m) => m.url));
     setMedia((m) => [...m, ...items]);
   };
 
@@ -82,8 +87,11 @@ function Composer() {
   const navigate = useNavigate();
   const save = useMutation({
     mutationFn: async (asDraft: boolean) => {
-      const files = media.filter((m) => m.local && m.file).map((m) => m.file as File);
-      const uploadedIds = files.length ? await repository.uploadMedia(files) : [];
+      const pending = media.filter((m) => m.local && m.file);
+      const uploadedIds = pending.length ? await repository.uploadMedia(pending.map((m) => m.file as File)) : [];
+      // Mark them as uploaded so a retry after a failed save doesn't upload them again.
+      const saved = new Map(pending.map((m, i) => [m.id, uploadedIds[i] as string]));
+      setMedia((cur) => cur.map((m) => (saved.has(m.id) ? { ...m, id: saved.get(m.id) as string, local: false } : m)));
       const libraryIds = media.filter((m) => !m.local).map((m) => m.id);
       const status = asDraft ? "draft" : mode === "now" ? "ready" : "scheduled";
       return repository.createPost({
@@ -94,7 +102,8 @@ function Composer() {
     onSuccess: async (post) => {
       await Promise.all(["posts", "activity", "media"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
       toast.success(post.status === "draft" ? "تم حفظ المسودة." : post.status === "scheduled" ? "تمت جدولة المنشور وحفظه." : "تم حفظ المنشور كجاهز للنشر. النشر الفعلي يبدأ بعد ربط الحسابات الرسمية.", { duration: 6000 });
-      navigate({ to: post.status === "scheduled" ? "/calendar" : "/history" });
+      // Calendar and history are still placeholders.
+      navigate({ to: "/dashboard" });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "تعذّر الحفظ."),
   });
@@ -148,20 +157,20 @@ function Composer() {
               <div className="flex gap-2">
                 <Button variant="secondary" size="sm" onClick={() => setPickerOpen(true)}><ImagePlus className="size-4" /> من المكتبة</Button>
                 <Button variant="secondary" size="sm" asChild>
-                  <label className="cursor-pointer"><Upload className="size-4" /> رفع ملف<input type="file" accept="image/*,video/*" multiple className="sr-only" onChange={(e) => onFiles(e.target.files)} /></label>
+                  <label className="cursor-pointer"><Upload className="size-4" /> رفع ملف<input type="file" accept="image/*,video/*" multiple className="sr-only" onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} /></label>
                 </Button>
               </div>
             </div>
             {media.length === 0 ? (
               <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border py-10 text-sm text-muted-foreground hover:bg-accent/40" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onFiles(e.dataTransfer.files); }}>
                 <Upload className="size-6" /> اسحب الصور أو الفيديوهات هنا
-                <input type="file" accept="image/*,video/*" multiple className="sr-only" onChange={(e) => onFiles(e.target.files)} />
+                <input type="file" accept="image/*,video/*" multiple className="sr-only" onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
               </label>
             ) : (
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
                 {media.map((m) => (
                   <div key={m.id} className="group relative aspect-square overflow-hidden rounded-lg bg-muted">
-                    {m.kind === "video" && m.local ? <video src={m.url} className="size-full object-cover" muted /> : <img src={m.url} alt={m.name} className="size-full object-cover" />}
+                    {m.kind === "video" ? <video src={m.url} className="size-full object-cover" muted /> : <img src={m.url} alt={m.name} className="size-full object-cover" />}
                     {m.kind === "video" && <Film className="absolute bottom-1.5 right-1.5 size-4 text-foreground drop-shadow" />}
                     <button aria-label="إزالة" onClick={() => setMedia((cur) => cur.filter((x) => x.id !== m.id))} className="absolute left-1.5 top-1.5 rounded-md bg-background/80 p-1 text-foreground"><XIcon className="size-3.5" /></button>
                   </div>
@@ -234,7 +243,7 @@ function Composer() {
               const picked = media.some((x) => x.id === m.id);
               return (
                 <button key={m.id} onClick={() => setMedia((cur) => (picked ? cur.filter((x) => x.id !== m.id) : [...cur, { id: m.id, kind: m.kind, url: m.url, name: m.name, local: false }]))} className={cn("relative aspect-square overflow-hidden rounded-lg border-2", picked ? "border-primary" : "border-transparent")}>
-                  <img src={m.url} alt={m.name} loading="lazy" className="size-full object-cover" />
+                  {m.kind === "video" ? <video src={m.url} className="size-full object-cover" muted preload="metadata" aria-label={m.name} /> : <img src={m.url} alt={m.name} loading="lazy" className="size-full object-cover" />}
                   {m.kind === "video" && <Film className="absolute bottom-1.5 right-1.5 size-4 drop-shadow" />}
                   {picked && <Check className="absolute left-1.5 top-1.5 size-5 rounded-full bg-primary p-0.5 text-primary-foreground" />}
                 </button>
@@ -291,7 +300,7 @@ function Preview({ platforms, captions, media, active, onActive }: { platforms: 
         {!isIg && <p className="whitespace-pre-wrap px-3 pb-3 text-sm">{content}</p>}
         {first && (
           <div className={cn("bg-muted", isIg ? "aspect-square" : "aspect-video")}>
-            {first.kind === "video" && first.local ? <video src={first.url} className="size-full object-cover" controls /> : <img src={first.url} alt="" className="size-full object-cover" />}
+            {first.kind === "video" ? <video src={first.url} className="size-full object-cover" controls /> : <img src={first.url} alt="" className="size-full object-cover" />}
           </div>
         )}
         {isIg && <p className="whitespace-pre-wrap p-3 text-sm"><span className="font-semibold">arabi365 </span>{content}</p>}
