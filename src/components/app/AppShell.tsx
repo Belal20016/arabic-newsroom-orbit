@@ -2,7 +2,7 @@ import { Link, useNavigate, useRouteContext, useRouterState } from "@tanstack/re
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "./Logo";
-import { BarChart3, CalendarDays, History, Image, LayoutDashboard, LogOut, Menu, PenSquare, Share2, Sparkles } from "lucide-react";
+import { BarChart3, CalendarDays, History, Image, LayoutDashboard, LogOut, Menu, PenSquare, Share2, Sparkles, Users } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,7 @@ const NAV = [
   { to: "/history", label: "سجل النشر", icon: History },
   { to: "/analytics", label: "التحليلات", icon: BarChart3 },
   { to: "/accounts", label: "الحسابات", icon: Share2 },
+  { to: "/team", label: "الفريق", icon: Users },
 ] as const;
 
 function Brand({ compact = false }: { compact?: boolean }) {

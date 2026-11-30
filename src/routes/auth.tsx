@@ -113,7 +113,7 @@ function AuthPage() {
           <div className="mt-4 flex flex-wrap justify-between gap-2 text-sm">
             {mode === "signin" ? (
               <>
-                <button className="text-primary hover:underline" onClick={() => setMode("signup")}>إنشاء حساب جديد</button>
+                <span className="text-xs text-muted-foreground">الانضمام بدعوة من المدير فقط.</span>
                 <button className="text-muted-foreground hover:text-foreground" onClick={() => setMode("forgot")}>نسيت كلمة المرور؟</button>
               </>
             ) : (

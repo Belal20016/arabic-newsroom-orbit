@@ -22,7 +22,8 @@ function check<T>(res: { data: T; error: { message: string } | null }): NonNulla
 
 async function log(kind: ActivityKind, text: string, postId: string | null = null) {
   const u = await currentUser();
-  await supabase.from("activity_log").insert({ kind, text, post_id: postId, actor_id: u.id, actor_name: u.name });
+  // actor_name is stamped by a database trigger from the signed-in user; actor_id must match auth.uid() under RLS.
+  await supabase.from("activity_log").insert({ kind, text, post_id: postId, actor_id: u.id });
 }
 
 type PostRow = { id: string; title: string; body: string; platforms: string[]; captions: unknown; media_ids: string[]; status: string; scheduled_at: string | null; created_at: string; author_name: string };
@@ -49,10 +50,9 @@ export const repository = {
   },
 
   async createPost(input: PostInput): Promise<Post> {
-    const u = await currentUser();
     const row = check(await supabase.from("posts").insert({
       title: input.title, body: input.body, platforms: input.platforms, captions: input.captions,
-      media_ids: input.mediaIds, status: input.status, scheduled_at: input.scheduledAt, author_id: u.id, author_name: u.name,
+      media_ids: input.mediaIds, status: input.status, scheduled_at: input.scheduledAt,
     }).select("*").single());
     const label = input.title || "منشور بدون عنوان";
     await log(input.status === "draft" ? "draft" : input.status === "scheduled" ? "schedule" : "ready",
@@ -105,7 +105,7 @@ export const repository = {
       const path = `${u.id}/${crypto.randomUUID()}.${ext}`;
       const up = await supabase.storage.from(BUCKET).upload(path, f, { contentType: f.type });
       if (up.error) throw new Error(`تعذّر رفع ${f.name}: ${up.error.message}`);
-      const res = await supabase.from("media_assets").insert({ kind, name: f.name, storage_path: path, size_kb: Math.max(1, Math.round(f.size / 1024)), uploaded_by: u.id }).select("id").single();
+      const res = await supabase.from("media_assets").insert({ kind, name: f.name, storage_path: path, size_kb: Math.max(1, Math.round(f.size / 1024)) }).select("id").single();
       // Don't leave an orphaned file in storage when its record can't be saved.
       if (res.error) await supabase.storage.from(BUCKET).remove([path]);
       ids.push(check(res).id);
