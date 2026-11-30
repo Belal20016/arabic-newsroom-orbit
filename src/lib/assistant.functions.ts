@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertTeamMember } from "./team.server";
 
 const Input = z.object({
   task: z.enum(["captions", "headlines", "summary", "rewrite", "hashtags", "proofread"]),
@@ -24,7 +25,8 @@ const PLATFORM = { facebook: "فيسبوك", instagram: "إنستغرام", x: "
 export const runAssistant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => Input.parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertTeamMember(context.supabase);
     const { generateResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
     try {
       const res = await generateResponse({

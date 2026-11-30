@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Access: only rows in public.team_members (admin/editor) reach data; policies use is_team_member()/is_admin(). Every server function calls assertTeamMember (src/lib/team.server.ts). Why: private newsroom, no public signup.
+- Author/uploader/actor fields are stamped by DB triggers from auth.uid(); never send them from the browser.
