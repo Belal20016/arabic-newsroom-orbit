@@ -121,10 +121,10 @@ function Composer() {
       setMedia((cur) => cur.map((m) => (saved.has(m.id) ? { ...m, id: saved.get(m.id) as string, local: false } : m)));
       const libraryIds = media.filter((m) => !m.local).map((m) => m.id);
       const status = asDraft ? "draft" : mode === "now" ? "ready" : "scheduled";
-      const input = {
+      const input: import("@/lib/repository").PostInput = {
         title, body, platforms, captions, mediaIds: [...libraryIds, ...uploadedIds], status,
         scheduledAt: status === "scheduled" ? new Date(scheduledAt).toISOString() : null,
-      } as const;
+      };
       return editing ? repository.updatePost(editing.id, input) : repository.createPost(input);
     },
     onSuccess: async (post) => {
