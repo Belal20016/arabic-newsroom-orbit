@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { repository } from "@/lib/repository";
@@ -15,7 +15,9 @@ import { PlatformIcon } from "@/components/app/PlatformIcon";
 import { RichTextEditor } from "@/components/app/RichTextEditor";
 import { htmlToText, validateComposer } from "@/lib/composer";
 import { PLATFORM_IDS, PLATFORMS } from "@/lib/platforms";
-import { mediaQuery } from "@/lib/queries";
+import { mediaQuery, postsQuery } from "@/lib/queries";
+import { sanitizeHtml } from "@/lib/sanitize";
+import { toLocalInput } from "@/lib/schedule";
 import type { PlatformId } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -30,14 +32,20 @@ export const Route = createFileRoute("/_authenticated/compose")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(mediaQuery),
+  validateSearch: (s: Record<string, unknown>): { edit?: string } => (typeof s["edit"] === "string" && s["edit"] ? { edit: s["edit"] } : {}),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(mediaQuery), context.queryClient.ensureQueryData(postsQuery)]),
   component: Composer,
 });
 
 interface Attached { id: string; kind: "image" | "video"; url: string; name: string; local: boolean; file?: File }
 
+const routeApi = getRouteApi("/_authenticated/compose");
+
 function Composer() {
   const { data: library } = useSuspenseQuery(mediaQuery);
+  const { data: allPosts } = useSuspenseQuery(postsQuery);
+  const { edit } = routeApi.useSearch();
+  const editing = edit ? allPosts.find((p) => p.id === edit) ?? null : null;
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [platforms, setPlatforms] = useState<PlatformId[]>(["facebook", "x"]);
@@ -52,6 +60,25 @@ function Composer() {
   // Every preview URL created here, released when the page closes.
   const objectUrls = useRef<string[]>([]);
   useEffect(() => () => objectUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
+
+  // Load the post being edited once, after hydration (the body is sanitized in the browser).
+  const loadedId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!editing || loadedId.current === editing.id) return;
+    loadedId.current = editing.id;
+    setTitle(editing.title);
+    setBody(sanitizeHtml(editing.body));
+    setPlatforms(editing.platforms);
+    setCaptions(editing.captions);
+    if (editing.platforms[0]) setActiveTab(editing.platforms[0]);
+    setMedia(editing.mediaIds.flatMap((id) => {
+      const m = library.find((x) => x.id === id);
+      return m ? [{ id: m.id, kind: m.kind, url: m.url, name: m.name, local: false }] : [];
+    }));
+    setMode(editing.status === "ready" ? "now" : "scheduled");
+    setScheduledAt(editing.scheduledAt ? toLocalInput(editing.scheduledAt) : "");
+    setErrors([]);
+  }, [editing, library]);
 
   useEffect(() => {
     if (!platforms.includes(activeTab) && platforms[0]) setActiveTab(platforms[0]);
@@ -94,16 +121,16 @@ function Composer() {
       setMedia((cur) => cur.map((m) => (saved.has(m.id) ? { ...m, id: saved.get(m.id) as string, local: false } : m)));
       const libraryIds = media.filter((m) => !m.local).map((m) => m.id);
       const status = asDraft ? "draft" : mode === "now" ? "ready" : "scheduled";
-      return repository.createPost({
+      const input = {
         title, body, platforms, captions, mediaIds: [...libraryIds, ...uploadedIds], status,
         scheduledAt: status === "scheduled" ? new Date(scheduledAt).toISOString() : null,
-      });
+      } as const;
+      return editing ? repository.updatePost(editing.id, input) : repository.createPost(input);
     },
     onSuccess: async (post) => {
       await Promise.all(["posts", "activity", "media"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
       toast.success(post.status === "draft" ? "تم حفظ المسودة." : post.status === "scheduled" ? "تمت جدولة المنشور وحفظه." : "تم حفظ المنشور كجاهز للنشر. النشر الفعلي يبدأ بعد ربط الحسابات الرسمية.", { duration: 6000 });
-      // Calendar and history are still placeholders.
-      navigate({ to: "/dashboard" });
+      navigate({ to: "/history" });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "تعذّر الحفظ."),
   });
@@ -121,7 +148,8 @@ function Composer() {
 
   return (
     <>
-      <PageHeader title="إنشاء منشور" description="اكتب الخبر، خصّص النص لكل منصة، ثم انشر الآن أو جدوله." />
+      <PageHeader title={editing ? "تعديل منشور" : "إنشاء منشور"} description={editing ? "عدّل المنشور ثم احفظه من جديد." : "اكتب الخبر، خصّص النص لكل منصة، ثم انشر الآن أو جدوله."} />
+      {edit && !editing && <p className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">المنشور المطلوب غير موجود أو ليست لديك صلاحية عليه. سيُحفظ ما تكتبه كمنشور جديد.</p>}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           <section className="space-y-4 rounded-xl border border-border bg-card p-5">
