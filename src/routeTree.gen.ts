@@ -20,6 +20,7 @@ import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedComposeRouteImport } from './routes/_authenticated/compose'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
+import { Route as AuthenticatedImageEditorRouteImport } from './routes/_authenticated/image-editor'
 import { Route as AuthenticatedMediaRouteImport } from './routes/_authenticated/media'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 
@@ -77,6 +78,12 @@ const AuthenticatedHistoryRoute = AuthenticatedHistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedImageEditorRoute =
+  AuthenticatedImageEditorRouteImport.update({
+    id: '/image-editor',
+    path: '/image-editor',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedMediaRoute = AuthenticatedMediaRouteImport.update({
   id: '/media',
   path: '/media',
@@ -99,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/compose': typeof AuthenticatedComposeRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/history': typeof AuthenticatedHistoryRoute
+  '/image-editor': typeof AuthenticatedImageEditorRoute
   '/media': typeof AuthenticatedMediaRoute
   '/team': typeof AuthenticatedTeamRoute
 }
@@ -113,6 +121,7 @@ export interface FileRoutesByTo {
   '/compose': typeof AuthenticatedComposeRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/history': typeof AuthenticatedHistoryRoute
+  '/image-editor': typeof AuthenticatedImageEditorRoute
   '/media': typeof AuthenticatedMediaRoute
   '/team': typeof AuthenticatedTeamRoute
 }
@@ -129,6 +138,7 @@ export interface FileRoutesById {
   '/_authenticated/compose': typeof AuthenticatedComposeRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
+  '/_authenticated/image-editor': typeof AuthenticatedImageEditorRoute
   '/_authenticated/media': typeof AuthenticatedMediaRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
 }
@@ -145,6 +155,7 @@ export interface FileRouteTypes {
     | '/compose'
     | '/dashboard'
     | '/history'
+    | '/image-editor'
     | '/media'
     | '/team'
   fileRoutesByTo: FileRoutesByTo
@@ -159,6 +170,7 @@ export interface FileRouteTypes {
     | '/compose'
     | '/dashboard'
     | '/history'
+    | '/image-editor'
     | '/media'
     | '/team'
   id:
@@ -174,6 +186,7 @@ export interface FileRouteTypes {
     | '/_authenticated/compose'
     | '/_authenticated/dashboard'
     | '/_authenticated/history'
+    | '/_authenticated/image-editor'
     | '/_authenticated/media'
     | '/_authenticated/team'
   fileRoutesById: FileRoutesById
@@ -264,6 +277,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHistoryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/image-editor': {
+      id: '/_authenticated/image-editor'
+      path: '/image-editor'
+      fullPath: '/image-editor'
+      preLoaderRoute: typeof AuthenticatedImageEditorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/media': {
       id: '/_authenticated/media'
       path: '/media'
@@ -289,6 +309,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedComposeRoute: typeof AuthenticatedComposeRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
+  AuthenticatedImageEditorRoute: typeof AuthenticatedImageEditorRoute
   AuthenticatedMediaRoute: typeof AuthenticatedMediaRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
 }
@@ -301,6 +322,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedComposeRoute: AuthenticatedComposeRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
+  AuthenticatedImageEditorRoute: AuthenticatedImageEditorRoute,
   AuthenticatedMediaRoute: AuthenticatedMediaRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
 }
