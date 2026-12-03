@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, ImageUp, Move, RotateCcw, Sparkles } from "lucide-react";
+import { Download, ImageUp, LayoutTemplate, Move, RotateCcw, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,13 +11,25 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/app/PageHeader";
 import { generateNewsPhoto } from "@/lib/news-image.functions";
-import { BREAKING_4x5 as T, fitHeadline } from "@/lib/news-templates";
+import {
+  BREAKING_4x5,
+  NEWS_TEMPLATES,
+  fitHeadline,
+  isGraphicTemplate,
+  templateThumbnail,
+  type AnyNewsTemplate,
+} from "@/lib/news-templates";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/image-editor")({
   head: () => ({
     meta: [
       { title: "محرر صور الأخبار | ARABI365 STUDIO" },
       { name: "description", content: "قوالب صور الأخبار العاجلة مع توليد الصور بالذكاء الاصطناعي." },
+      { property: "og:title", content: "محرر صور الأخبار | ARABI365 STUDIO" },
+      { property: "og:description", content: "قوالب صور الأخبار العاجلة مع توليد الصور بالذكاء الاصطناعي." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -37,39 +49,70 @@ function loadImage(src: string) {
   return p;
 }
 
-interface Settings { headline: string; photo: string; zoom: number; offsetX: number; offsetY: number; size: number; lineHeight: number; autoFit: boolean }
+interface Settings {
+  templateId: string;
+  headline: string;
+  photo: string;
+  zoom: number;
+  offsetX: number;
+  offsetY: number;
+  size: number;
+  lineHeight: number;
+  autoFit: boolean;
+}
 
-async function render(canvas: HTMLCanvasElement, s: Settings) {
-  const k = T.output.w / T.design.w;
-  canvas.width = T.output.w; canvas.height = T.output.h;
+async function render(canvas: HTMLCanvasElement, s: Settings, template: AnyNewsTemplate) {
+  const k = template.output.w / template.design.w;
+  canvas.width = template.output.w;
+  canvas.height = template.output.h;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  const [photo, footer, badge, logo] = await Promise.all([loadImage(s.photo), loadImage(T.footer.src), loadImage(T.badge.src), loadImage(T.logo.src)]);
-  await document.fonts.load(`${T.headline.weight} 60px "${T.headline.font}"`).catch(() => undefined);
+
+  await document.fonts.load(`${template.headline.weight} 60px "${template.headline.font}"`).catch(() => undefined);
   ctx.setTransform(k, 0, 0, k, 0, 0);
   ctx.imageSmoothingQuality = "high";
-  // 1. Photo layer (cover + zoom + pan), clipped to the photo area.
-  const b = T.photo;
-  const cover = Math.max(b.w / photo.width, b.h / photo.height) * s.zoom;
-  const dw = photo.width * cover, dh = photo.height * cover;
-  const dx = b.x + (b.w - dw) / 2 + ((dw - b.w) / 2) * s.offsetX;
-  const dy = b.y + (b.h - dh) / 2 + ((dh - b.h) / 2) * s.offsetY;
-  ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
-  ctx.fillStyle = "#222"; ctx.fillRect(b.x, b.y, b.w, b.h);
-  ctx.drawImage(photo, dx, dy, dw, dh); ctx.restore();
-  // 2. Fixed layers.
-  ctx.fillStyle = T.panel.color; ctx.fillRect(T.panel.x, T.panel.y, T.panel.w, T.panel.h);
-  ctx.beginPath(); T.accent.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fillStyle = T.accent.color; ctx.fill();
-  ctx.drawImage(footer, T.footer.x, T.footer.y, T.footer.w, T.footer.h);
-  ctx.drawImage(badge, T.badge.x, T.badge.y, T.badge.w, T.badge.h);
-  const lh = T.logo.w * (logo.height / logo.width);
-  ctx.drawImage(logo, T.logo.x, T.logo.y + (T.logo.h - lh) / 2, T.logo.w, lh);
-  // 3. Headline, wrapped, fitted and centred in the panel.
-  const h = T.headline;
+
+  if (isGraphicTemplate(template)) {
+    // Every fixed element comes from the reconstructed original artwork.
+    const background = await loadImage(template.background.src);
+    ctx.drawImage(background, 0, 0, template.design.w, template.design.h);
+  } else {
+    const [photo, footer, badge, logo] = await Promise.all([
+      loadImage(s.photo),
+      loadImage(template.footer.src),
+      loadImage(template.badge.src),
+      loadImage(template.logo.src),
+    ]);
+    // 1. Photo layer (cover + zoom + pan), clipped to the photo area.
+    const b = template.photo;
+    const cover = Math.max(b.w / photo.width, b.h / photo.height) * s.zoom;
+    const dw = photo.width * cover, dh = photo.height * cover;
+    const dx = b.x + (b.w - dw) / 2 + ((dw - b.w) / 2) * s.offsetX;
+    const dy = b.y + (b.h - dh) / 2 + ((dh - b.h) / 2) * s.offsetY;
+    ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
+    ctx.fillStyle = "#222"; ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.drawImage(photo, dx, dy, dw, dh); ctx.restore();
+    // 2. Fixed layers.
+    ctx.fillStyle = template.panel.color; ctx.fillRect(template.panel.x, template.panel.y, template.panel.w, template.panel.h);
+    ctx.beginPath(); template.accent.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fillStyle = template.accent.color; ctx.fill();
+    ctx.drawImage(footer, template.footer.x, template.footer.y, template.footer.w, template.footer.h);
+    ctx.drawImage(badge, template.badge.x, template.badge.y, template.badge.w, template.badge.h);
+    const lh = template.logo.w * (logo.height / logo.width);
+    ctx.drawImage(logo, template.logo.x, template.logo.y + (template.logo.h - lh) / 2, template.logo.w, lh);
+  }
+
+  // 3. Editable Arabic headline, wrapped, fitted and centred in its template area.
+  const h = template.headline;
   const fontAt = (size: number) => `${h.weight} ${size}px "${h.font}", "IBM Plex Sans Arabic", sans-serif`;
   const measureAt = (t: string, size: number) => { ctx.font = fontAt(size); return ctx.measureText(t).width; };
-  const { size, lines } = s.autoFit ? fitHeadline(s.headline, h, s.size, h.minSize, s.lineHeight, measureAt) : fitHeadline(s.headline, { w: h.w, h: Infinity }, s.size, s.size, s.lineHeight, measureAt);
-  ctx.font = fontAt(size); ctx.fillStyle = h.color; ctx.direction = "rtl"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const { size, lines } = s.autoFit
+    ? fitHeadline(s.headline, h, s.size, h.minSize, s.lineHeight, measureAt)
+    : fitHeadline(s.headline, { w: h.w, h: Infinity }, s.size, s.size, s.lineHeight, measureAt);
+  ctx.font = fontAt(size);
+  ctx.fillStyle = h.color;
+  ctx.direction = "rtl";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
   const step = size * s.lineHeight;
   const top = h.y + (h.h - lines.length * step) / 2 + step / 2;
   lines.forEach((line, i) => ctx.fillText(line, h.x + h.w / 2, top + i * step));
@@ -78,8 +121,20 @@ async function render(canvas: HTMLCanvasElement, s: Settings) {
 
 function ImageEditor() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [s, setS] = useState<Settings>({ headline: T.sampleHeadline, photo: T.samplePhoto, zoom: 1, offsetX: 0, offsetY: 0, size: T.headline.defaultSize, lineHeight: T.headline.defaultLineHeight, autoFit: true });
+  const [s, setS] = useState<Settings>({
+    templateId: BREAKING_4x5.id,
+    headline: BREAKING_4x5.sampleHeadline,
+    photo: BREAKING_4x5.samplePhoto,
+    zoom: 1,
+    offsetX: 0,
+    offsetY: 0,
+    size: BREAKING_4x5.headline.defaultSize,
+    lineHeight: BREAKING_4x5.headline.defaultLineHeight,
+    autoFit: true,
+  });
   const [usedSize, setUsedSize] = useState<number | null>(null);
+  const activeTemplate = NEWS_TEMPLATES.find((template) => template.id === s.templateId) ?? BREAKING_4x5;
+  const graphicTemplate = isGraphicTemplate(activeTemplate);
   const set = <K extends keyof Settings>(key: K, v: Settings[K]) => setS((c) => ({ ...c, [key]: v }));
   const objectUrl = useRef<string | null>(null);
   useEffect(() => () => { if (objectUrl.current) URL.revokeObjectURL(objectUrl.current); }, []);
@@ -87,9 +142,24 @@ function ImageEditor() {
   useEffect(() => {
     let live = true;
     const c = canvasRef.current;
-    if (c) render(c, s).then((size) => live && setUsedSize(size ?? null)).catch(() => toast.error("تعذّر تحميل إحدى طبقات القالب."));
+    if (c) render(c, s, activeTemplate).then((size) => live && setUsedSize(size ?? null)).catch(() => toast.error("تعذّر تحميل إحدى طبقات القالب."));
     return () => { live = false; };
-  }, [s]);
+  }, [s, activeTemplate]);
+
+  const selectTemplate = (template: AnyNewsTemplate) => {
+    setS((current) => {
+      const previous = NEWS_TEMPLATES.find((item) => item.id === current.templateId);
+      const useSample = !current.headline.trim() || previous?.sampleHeadline === current.headline;
+      return {
+        ...current,
+        templateId: template.id,
+        headline: useSample ? template.sampleHeadline : current.headline,
+        size: template.headline.defaultSize,
+        lineHeight: template.headline.defaultLineHeight,
+      };
+    });
+    setUsedSize(null);
+  };
 
   const setPhoto = (url: string) => setS((c) => ({ ...c, photo: url, zoom: 1, offsetX: 0, offsetY: 0 }));
   const onFile = (f: File | undefined) => {
@@ -106,9 +176,13 @@ function ImageEditor() {
     onError: () => toast.error("تعذّر توليد الصورة. تأكد من صلاحيتك وحاول مرة أخرى."),
   });
 
-  // Drag on the preview to pan the photo.
+  // Drag on the preview to pan the photo in templates that have a photo area.
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
-  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, ox: s.offsetX, oy: s.offsetY }; };
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (graphicTemplate) return;
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    drag.current = { x: e.clientX, y: e.clientY, ox: s.offsetX, oy: s.offsetY };
+  };
   const onPointerMove = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     const d = drag.current; const c = canvasRef.current;
     if (!d || !c) return;
@@ -122,7 +196,7 @@ function ImageEditor() {
       if (!blob) { toast.error("تعذّر تصدير الصورة."); return; }
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url; a.download = `arabi365-breaking-${Date.now()}.png`;
+      a.href = url; a.download = `arabi365-${activeTemplate.id}-${Date.now()}.png`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
     }, "image/png");
@@ -130,25 +204,65 @@ function ImageEditor() {
 
   return (
     <>
-      <PageHeader title="محرر صور الأخبار" description={`القالب: ${T.name} — ${T.output.w} × ${T.output.h} بكسل`} />
+      <PageHeader title="محرر صور الأخبار" description={`القالب: ${activeTemplate.name} — ${activeTemplate.output.w} × ${activeTemplate.output.h} بكسل`} />
+
+      <section aria-labelledby="template-heading" className="mb-6 rounded-xl border border-border bg-card p-4 md:p-5">
+        <div className="flex items-center gap-2">
+          <LayoutTemplate className="size-5 text-primary" />
+          <h2 id="template-heading" className="font-semibold">قوالب التصميم</h2>
+        </div>
+        <p className="mt-1 text-sm text-muted-foreground">اختر قالباً ثم عدّل العنوان. تبقى العناصر الثابتة لكل تصميم دون تغيير.</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:max-w-2xl">
+          {NEWS_TEMPLATES.map((template) => {
+            const selected = template.id === activeTemplate.id;
+            return (
+              <button
+                type="button"
+                key={template.id}
+                aria-pressed={selected}
+                onClick={() => selectTemplate(template)}
+                className={cn(
+                  "group rounded-xl border bg-background/40 p-3 text-right transition-colors",
+                  selected ? "border-primary ring-1 ring-primary" : "border-border hover:border-primary/60 hover:bg-accent/40",
+                )}
+              >
+                <span className="relative block overflow-hidden rounded-lg border border-border bg-muted">
+                  <img src={templateThumbnail(template)} alt={`معاينة ${template.name}`} className="aspect-[4/5] w-full object-cover object-top" />
+                  {selected && <span className="absolute left-2 top-2 rounded-md bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground">محدد</span>}
+                </span>
+                <span className="mt-3 block text-sm font-semibold" dir="ltr">{template.name}</span>
+                <span className="mt-1 block text-xs text-muted-foreground" dir="ltr">{template.output.w} × {template.output.h} px</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <section className="rounded-xl border border-border bg-card p-4">
-          <canvas ref={canvasRef} aria-label="معاينة التصميم" className="mx-auto block h-auto w-full max-w-[520px] cursor-grab touch-none rounded-lg shadow-lg active:cursor-grabbing"
-            onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={() => (drag.current = null)} onPointerCancel={() => (drag.current = null)} />
-          <p className="mt-3 flex items-center justify-center gap-1 text-xs text-muted-foreground"><Move className="size-3.5" /> اسحب الصورة لتحريكها داخل منطقة الصورة</p>
+          <canvas
+            ref={canvasRef}
+            aria-label="معاينة التصميم"
+            className={cn("mx-auto block h-auto w-full max-w-[520px] rounded-lg shadow-lg", !graphicTemplate && "cursor-grab touch-none active:cursor-grabbing")}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={() => (drag.current = null)}
+            onPointerCancel={() => (drag.current = null)}
+          />
+          {!graphicTemplate && <p className="mt-3 flex items-center justify-center gap-1 text-xs text-muted-foreground"><Move className="size-3.5" /> اسحب الصورة لتحريكها داخل منطقة الصورة</p>}
         </section>
 
         <aside className="space-y-5">
           <section className="space-y-3 rounded-xl border border-border bg-card p-5">
             <Label htmlFor="headline">العنوان</Label>
-            <Textarea id="headline" rows={4} value={s.headline} onChange={(e) => set("headline", e.target.value)} placeholder="اكتب عنوان الخبر العاجل…" />
+            <Textarea id="headline" rows={4} value={s.headline} onChange={(e) => set("headline", e.target.value)} placeholder="اكتب عنوان الخبر العاجل…" dir="rtl" />
             <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="autofit" className="text-sm font-normal">ملاءمة تلقائية داخل اللوحة الحمراء</Label>
+              <Label htmlFor="autofit" className="text-sm font-normal">ملاءمة تلقائية داخل منطقة العنوان</Label>
               <Switch id="autofit" checked={s.autoFit} onCheckedChange={(v) => set("autoFit", v)} />
             </div>
             <div className="space-y-2">
               <div className="flex justify-between text-sm"><span>حجم الخط</span><span dir="ltr" className="text-muted-foreground">{s.size}{s.autoFit && usedSize !== null && usedSize !== s.size ? ` → ${usedSize}` : ""}</span></div>
-              <Slider aria-label="حجم الخط" min={30} max={110} step={1} value={[s.size]} onValueChange={([v]) => set("size", v ?? s.size)} />
+              <Slider aria-label="حجم الخط" min={activeTemplate.headline.minSize} max={110} step={1} value={[s.size]} onValueChange={([v]) => set("size", v ?? s.size)} />
             </div>
             <div className="space-y-2">
               <div className="flex justify-between text-sm"><span>تباعد الأسطر</span><span dir="ltr" className="text-muted-foreground">{s.lineHeight.toFixed(2)}</span></div>
@@ -156,23 +270,29 @@ function ImageEditor() {
             </div>
           </section>
 
-          <section className="space-y-3 rounded-xl border border-border bg-card p-5">
-            <h2 className="font-semibold">الصورة</h2>
-            <Button className="w-full bg-gradient-primary" disabled={gen.isPending || s.headline.trim().length < 5} onClick={() => gen.mutate()}>
-              <Sparkles className="size-4" /> {gen.isPending ? "جارٍ توليد الصورة… قد يستغرق دقيقة" : "توليد صورة من العنوان"}
-            </Button>
-            <Button variant="secondary" className="w-full" asChild>
-              <label className="cursor-pointer"><ImageUp className="size-4" /> رفع صورة من جهازك<input type="file" accept="image/*" className="sr-only" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
-            </Button>
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>التكبير</span><span dir="ltr" className="text-muted-foreground">{s.zoom.toFixed(2)}×</span></div>
-              <Slider aria-label="التكبير" min={1} max={3} step={0.01} value={[s.zoom]} onValueChange={([v]) => set("zoom", v ?? s.zoom)} />
-            </div>
-            <Button variant="ghost" size="sm" onClick={() => setS((c) => ({ ...c, zoom: 1, offsetX: 0, offsetY: 0 }))}><RotateCcw className="size-4" /> إعادة ضبط القص</Button>
-          </section>
+          {!graphicTemplate && (
+            <section className="space-y-3 rounded-xl border border-border bg-card p-5">
+              <h2 className="font-semibold">الصورة</h2>
+              <Button className="w-full bg-gradient-primary" disabled={gen.isPending || s.headline.trim().length < 5} onClick={() => gen.mutate()}>
+                <Sparkles className="size-4" /> {gen.isPending ? "جارٍ توليد الصورة… قد يستغرق دقيقة" : "توليد صورة من العنوان"}
+              </Button>
+              <Button variant="secondary" className="w-full" asChild>
+                <label className="cursor-pointer"><ImageUp className="size-4" /> رفع صورة من جهازك<input type="file" accept="image/*" className="sr-only" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
+              </Button>
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm"><span>التكبير</span><span dir="ltr" className="text-muted-foreground">{s.zoom.toFixed(2)}×</span></div>
+                <Slider aria-label="التكبير" min={1} max={3} step={0.01} value={[s.zoom]} onValueChange={([v]) => set("zoom", v ?? s.zoom)} />
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => setS((c) => ({ ...c, zoom: 1, offsetX: 0, offsetY: 0 }))}><RotateCcw className="size-4" /> إعادة ضبط القص</Button>
+            </section>
+          )}
 
-          <Button className="w-full" size="lg" onClick={exportPng}><Download className="size-4" /> تصدير PNG ({T.output.w}×{T.output.h})</Button>
-          <p className="text-xs text-muted-foreground">الشعار وشارة «عاجل» واللوحة الحمراء والتذييل طبقات ثابتة لا تتغير؛ تتغير الصورة والعنوان فقط.</p>
+          <Button className="w-full" size="lg" onClick={exportPng}><Download className="size-4" /> تصدير PNG ({activeTemplate.output.w}×{activeTemplate.output.h})</Button>
+          <p className="text-xs text-muted-foreground">
+            {graphicTemplate
+              ? "الخلفية المنقطة وشارة «عاجل» واللوحة الحمراء والتذييل وأيقونات التواصل طبقات ثابتة؛ يتغير العنوان فقط."
+              : "الشعار وشارة «عاجل» واللوحة الحمراء والتذييل طبقات ثابتة لا تتغير؛ تتغير الصورة والعنوان فقط."}
+          </p>
         </aside>
       </div>
     </>

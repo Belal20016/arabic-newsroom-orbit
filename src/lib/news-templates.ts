@@ -2,6 +2,8 @@ import badge from "@/assets/templates/breaking_badge.png.asset.json";
 import footer from "@/assets/templates/breaking_footer.png.asset.json";
 import samplePhoto from "@/assets/templates/breaking_sample_photo.jpg.asset.json";
 import logo from "@/assets/arabi365-logo.png.asset.json";
+import urgentRedBackground from "@/assets/templates/urgent_red_background.png.asset.json";
+import urgentRedThumbnail from "@/assets/templates/urgent_red_thumbnail.png.asset.json";
 
 /**
  * A news image template made of fixed layers. Coordinates are in the
@@ -41,7 +43,43 @@ export const BREAKING_4x5: NewsTemplate = {
   sampleHeadline: "روبيو: إنفيديا ستتعاون بالكامل مع أي تحقيق بشأن احتمال تحويل مسار الرقائق للصين",
 };
 
-export const NEWS_TEMPLATES = [BREAKING_4x5];
+export interface GraphicNewsTemplate {
+  id: string;
+  name: string;
+  design: { w: number; h: number };
+  output: { w: number; h: number };
+  /** Flattened fixed artwork; only the headline is drawn above it. */
+  background: { src: string };
+  headline: NewsTemplate["headline"];
+  sampleHeadline: string;
+  thumbnail: string;
+}
+
+/**
+ * Second, independent template reconstructed from the uploaded 912 × 1136 artwork.
+ * The dotted header, urgent badge, red panel, decorations and social footer are fixed.
+ */
+export const URGENT_RED_4x5: GraphicNewsTemplate = {
+  id: "arabi365-urgent-red-4x5",
+  name: "ARABI365 Red Urgent 4:5",
+  design: { w: 912, h: 1136 },
+  output: { w: 912, h: 1136 },
+  background: { src: urgentRedBackground.url },
+  headline: { x: 40, y: 415, w: 832, h: 315, color: "#FFFFFF", font: "Cairo", weight: 800, defaultSize: 54, minSize: 26, defaultLineHeight: 1.7 },
+  sampleHeadline: "ترمب لأكسيوس: لم أمنح الضوء الأخضر لنتنياهو لشن ضربات جديدة في إيران",
+  thumbnail: urgentRedThumbnail.url,
+};
+
+export type AnyNewsTemplate = NewsTemplate | GraphicNewsTemplate;
+export const NEWS_TEMPLATES: AnyNewsTemplate[] = [BREAKING_4x5, URGENT_RED_4x5];
+
+export function isGraphicTemplate(template: AnyNewsTemplate): template is GraphicNewsTemplate {
+  return "background" in template;
+}
+
+export function templateThumbnail(template: AnyNewsTemplate): string {
+  return isGraphicTemplate(template) ? template.thumbnail : template.samplePhoto;
+}
 
 /** Greedy word wrap for one paragraph using a width measure. */
 export function wrapWords(text: string, maxWidth: number, measure: (s: string) => number): string[] {
