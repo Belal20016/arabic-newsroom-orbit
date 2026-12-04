@@ -205,10 +205,12 @@ function ImageEditor() {
     setPhoto(objectUrl.current);
   };
 
+  const [description, setDescription] = useState("");
+  const [generatedOnce, setGeneratedOnce] = useState(false);
   const generate = useServerFn(generateNewsPhoto);
   const gen = useMutation({
-    mutationFn: () => generate({ data: { headline: s.headline } }),
-    onSuccess: (r) => { if (r.ok) { setPhoto(r.dataUrl); toast.success("تم توليد الصورة ووضعها في القالب."); } else toast.error(r.error); },
+    mutationFn: () => generate({ data: { description } }),
+    onSuccess: (r) => { if (r.ok) { setPhoto(r.dataUrl); setGeneratedOnce(true); toast.success("تم توليد الصورة ووضعها في القالب."); } else toast.error(r.error); },
     onError: () => toast.error("تعذّر توليد الصورة. تأكد من صلاحيتك وحاول مرة أخرى."),
   });
 
@@ -320,8 +322,10 @@ function ImageEditor() {
           {photoEditable && (
             <section className="space-y-3 rounded-xl border border-border bg-card p-5">
               <h2 className="font-semibold">الصورة</h2>
-              <Button className="w-full bg-gradient-primary" disabled={gen.isPending || s.headline.trim().length < 5} onClick={() => gen.mutate()}>
-                <Sparkles className="size-4" /> {gen.isPending ? "جارٍ توليد الصورة… قد يستغرق دقيقة" : "توليد صورة من العنوان"}
+              <Label htmlFor="photo-description">وصف الصورة المطلوبة</Label>
+              <Textarea id="photo-description" rows={3} dir="rtl" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="مثال: مؤتمر صحفي في قاعة رسمية مع أعلام وميكروفونات، إضاءة طبيعية…" />
+              <Button className="w-full bg-gradient-primary" disabled={gen.isPending || description.trim().length < 5} onClick={() => gen.mutate()}>
+                <Sparkles className="size-4" /> {gen.isPending ? "جارٍ توليد الصورة… قد يستغرق دقيقة" : generatedOnce ? "إعادة توليد الصورة من الوصف" : "توليد صورة من الوصف"}
               </Button>
               <Button variant="secondary" className="w-full" asChild>
                 <label className="cursor-pointer"><ImageUp className="size-4" /> رفع صورة من جهازك<input type="file" accept="image/*" className="sr-only" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} /></label>

@@ -100,7 +100,7 @@ export const QUOTE_NAVY_4x5: GraphicNewsTemplate = {
   photo: { x: 0, y: 0, w: 880, h: 597 },
   logo: { x: 668, y: 38, w: 178, h: 60, src: logo.url },
   extraTexts: [
-    { id: "name", label: "اسم المتحدث", x: 400, y: 1008, w: 252, h: 64, color: "#FFFFFF", size: 34, weight: 800, sample: "دونالد ترامب" },
+    { id: "name", label: "اسم المتحدث", x: 400, y: 1008, w: 228, h: 64, color: "#FFFFFF", size: 34, weight: 800, sample: "دونالد ترامب" },
     { id: "title", label: "صفة المتحدث", x: 360, y: 1090, w: 292, h: 50, color: "#C9CDD6", size: 28, weight: 800, sample: "الرئيس الأميركي" },
   ],
 };

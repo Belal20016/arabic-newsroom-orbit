@@ -3,9 +3,9 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertTeamMember } from "./team.server";
 
-const Input = z.object({ headline: z.string().trim().min(5).max(500) });
+const Input = z.object({ description: z.string().trim().min(5).max(1000) });
 
-/** Generates only an editorial photograph for a headline; the template layers are drawn in the browser. */
+/** Generates only an editorial photograph from a written description; the template layers are drawn in the browser. */
 export const generateNewsPhoto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => Input.parse(d))
@@ -13,8 +13,8 @@ export const generateNewsPhoto = createServerFn({ method: "POST" })
     await assertTeamMember(context.supabase);
     const { generateImage, GatewayError } = await import("@lovable.dev/ai-gateway");
     const prompt = [
-      "A realistic, professional editorial news photograph illustrating this news story (headline in Arabic):",
-      `"${data.headline}"`,
+      "A realistic, professional editorial news photograph of the following scene (description may be in Arabic):",
+      `"${data.description}"`,
       "Photojournalism style, natural light, sharp focus, believable real-world scene, landscape framing with the main subject in the upper-middle of the frame.",
       "Do not depict identifiable real public figures; use generic people, places or symbolic objects instead.",
       "Absolutely no text, letters, captions, logos, watermarks, banners, borders, frames or graphic overlays of any kind.",
