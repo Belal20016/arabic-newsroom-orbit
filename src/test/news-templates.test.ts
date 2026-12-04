@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { BREAKING_4x5, NEWS_TEMPLATES, URGENT_RED_4x5, fitHeadline } from "@/lib/news-templates";
+import { BREAKING_4x5, NEWS_TEMPLATES, QUOTE_NAVY_4x5, URGENT_RED_4x5, fitHeadline } from "@/lib/news-templates";
 
 const measure = (s: string, size: number) => s.length * size * 0.5;
 
 describe("breaking news template", () => {
   it("exports at 1229 × 1536", () => expect(BREAKING_4x5.output).toEqual({ w: 1229, h: 1536 }));
   it("keeps the original template beside the new template", () => {
-    expect(NEWS_TEMPLATES.map((template) => template.id)).toEqual([BREAKING_4x5.id, URGENT_RED_4x5.id]);
+    expect(NEWS_TEMPLATES.map((template) => template.id)).toEqual([BREAKING_4x5.id, URGENT_RED_4x5.id, QUOTE_NAVY_4x5.id]);
   });
   it("shrinks a long headline until it fits the red panel", () => {
     const long = "كلمة ".repeat(80).trim();
@@ -32,4 +32,8 @@ describe("red urgent template", () => {
     expect(size).toBeLessThan(h.defaultSize);
     expect(lines.length * size * h.defaultLineHeight).toBeLessThanOrEqual(h.h);
   });
+});
+
+describe("quote template", () => {
+  it("preserves the uploaded design dimensions", () => expect(QUOTE_NAVY_4x5.output).toEqual({ w: 880, h: 1184 }));
 });

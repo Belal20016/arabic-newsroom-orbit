@@ -4,6 +4,8 @@ import samplePhoto from "@/assets/templates/breaking_sample_photo.jpg.asset.json
 import logo from "@/assets/arabi365-logo.png.asset.json";
 import urgentRedBackground from "@/assets/templates/urgent_red_background.png.asset.json";
 import urgentRedThumbnail from "@/assets/templates/urgent_red_thumbnail.png.asset.json";
+import quoteNavyBackground from "@/assets/templates/quote_navy_background.png.asset.json";
+import quoteNavyThumbnail from "@/assets/templates/quote_navy_thumbnail.png.asset.json";
 
 /**
  * A news image template made of fixed layers. Coordinates are in the
@@ -53,6 +55,17 @@ export interface GraphicNewsTemplate {
   headline: NewsTemplate["headline"];
   sampleHeadline: string;
   thumbnail: string;
+  /** Optional extra single-line texts (e.g. speaker name and title). */
+  extraTexts?: ExtraText[];
+}
+
+export interface ExtraText extends Box {
+  id: string;
+  label: string;
+  color: string;
+  size: number;
+  weight: number;
+  sample: string;
 }
 
 /**
@@ -71,7 +84,23 @@ export const URGENT_RED_4x5: GraphicNewsTemplate = {
 };
 
 export type AnyNewsTemplate = NewsTemplate | GraphicNewsTemplate;
-export const NEWS_TEMPLATES: AnyNewsTemplate[] = [BREAKING_4x5, URGENT_RED_4x5];
+/** Third template: quote card from the uploaded 880 × 1184 design (photo, quote marks and name box fixed). */
+export const QUOTE_NAVY_4x5: GraphicNewsTemplate = {
+  id: "arabi365-quote-navy-4x5",
+  name: "ARABI365 Quote 4:5",
+  design: { w: 880, h: 1184 },
+  output: { w: 880, h: 1184 },
+  background: { src: quoteNavyBackground.url },
+  headline: { x: 40, y: 660, w: 810, h: 200, color: "#FFFFFF", font: "Cairo", weight: 800, defaultSize: 46, minSize: 24, defaultLineHeight: 1.7 },
+  sampleHeadline: "النصر في متناول أيدينا في إيران وسيتحقق في الوقت الذي أريده أنا",
+  thumbnail: quoteNavyThumbnail.url,
+  extraTexts: [
+    { id: "name", label: "اسم المتحدث", x: 400, y: 1008, w: 252, h: 64, color: "#FFFFFF", size: 34, weight: 800, sample: "دونالد ترامب" },
+    { id: "title", label: "صفة المتحدث", x: 360, y: 1090, w: 292, h: 50, color: "#C9CDD6", size: 28, weight: 800, sample: "الرئيس الأميركي" },
+  ],
+};
+
+export const NEWS_TEMPLATES: AnyNewsTemplate[] = [BREAKING_4x5, URGENT_RED_4x5, QUOTE_NAVY_4x5];
 
 export function isGraphicTemplate(template: AnyNewsTemplate): template is GraphicNewsTemplate {
   return "background" in template;

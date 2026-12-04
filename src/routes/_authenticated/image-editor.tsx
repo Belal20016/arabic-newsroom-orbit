@@ -5,6 +5,7 @@ import { Download, ImageUp, LayoutTemplate, Move, RotateCcw, Sparkles } from "lu
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
@@ -59,6 +60,7 @@ interface Settings {
   size: number;
   lineHeight: number;
   autoFit: boolean;
+  extras: Record<string, string>;
 }
 
 async function render(canvas: HTMLCanvasElement, s: Settings, template: AnyNewsTemplate) {
@@ -116,6 +118,21 @@ async function render(canvas: HTMLCanvasElement, s: Settings, template: AnyNewsT
   const step = size * s.lineHeight;
   const top = h.y + (h.h - lines.length * step) / 2 + step / 2;
   lines.forEach((line, i) => ctx.fillText(line, h.x + h.w / 2, top + i * step));
+
+  // 4. Optional single-line texts, right-aligned and shrunk to fit their box.
+  if (isGraphicTemplate(template)) {
+    for (const t of template.extraTexts ?? []) {
+      const text = (s.extras[t.id] ?? t.sample).trim();
+      if (!text) continue;
+      let fs = t.size;
+      const f = (n: number) => `${t.weight} ${n}px "${h.font}", "IBM Plex Sans Arabic", sans-serif`;
+      ctx.font = f(fs);
+      while (fs > 12 && ctx.measureText(text).width > t.w) { fs -= 1; ctx.font = f(fs); }
+      ctx.fillStyle = t.color;
+      ctx.textAlign = "right";
+      ctx.fillText(text, t.x + t.w, t.y + t.h / 2);
+    }
+  }
   return size;
 }
 
@@ -131,6 +148,7 @@ function ImageEditor() {
     size: BREAKING_4x5.headline.defaultSize,
     lineHeight: BREAKING_4x5.headline.defaultLineHeight,
     autoFit: true,
+    extras: {},
   });
   const [usedSize, setUsedSize] = useState<number | null>(null);
   const activeTemplate = NEWS_TEMPLATES.find((template) => template.id === s.templateId) ?? BREAKING_4x5;
@@ -156,6 +174,7 @@ function ImageEditor() {
         headline: useSample ? template.sampleHeadline : current.headline,
         size: template.headline.defaultSize,
         lineHeight: template.headline.defaultLineHeight,
+        extras: {},
       };
     });
     setUsedSize(null);
@@ -269,6 +288,17 @@ function ImageEditor() {
               <Slider aria-label="تباعد الأسطر" min={1.1} max={2.2} step={0.05} value={[s.lineHeight]} onValueChange={([v]) => set("lineHeight", v ?? s.lineHeight)} />
             </div>
           </section>
+
+          {graphicTemplate && activeTemplate.extraTexts?.length ? (
+            <section className="space-y-3 rounded-xl border border-border bg-card p-5">
+              {activeTemplate.extraTexts.map((t) => (
+                <div key={t.id} className="space-y-2">
+                  <Label htmlFor={`extra-${t.id}`}>{t.label}</Label>
+                  <Input id={`extra-${t.id}`} dir="rtl" value={s.extras[t.id] ?? t.sample} onChange={(e) => setS((c) => ({ ...c, extras: { ...c.extras, [t.id]: e.target.value } }))} />
+                </div>
+              ))}
+            </section>
+          ) : null}
 
           {!graphicTemplate && (
             <section className="space-y-3 rounded-xl border border-border bg-card p-5">
