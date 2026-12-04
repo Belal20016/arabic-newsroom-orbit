@@ -57,6 +57,9 @@ export interface GraphicNewsTemplate {
   thumbnail: string;
   /** Optional extra single-line texts (e.g. speaker name and title). */
   extraTexts?: ExtraText[];
+  /** Optional replaceable photo area; the logo is redrawn above a replaced photo. */
+  photo?: Box;
+  logo?: Box & { src: string };
 }
 
 export interface ExtraText extends Box {
@@ -94,6 +97,8 @@ export const QUOTE_NAVY_4x5: GraphicNewsTemplate = {
   headline: { x: 40, y: 660, w: 810, h: 200, color: "#FFFFFF", font: "Cairo", weight: 800, defaultSize: 46, minSize: 24, defaultLineHeight: 1.7 },
   sampleHeadline: "النصر في متناول أيدينا في إيران وسيتحقق في الوقت الذي أريده أنا",
   thumbnail: quoteNavyThumbnail.url,
+  photo: { x: 0, y: 0, w: 880, h: 597 },
+  logo: { x: 668, y: 38, w: 178, h: 60, src: logo.url },
   extraTexts: [
     { id: "name", label: "اسم المتحدث", x: 400, y: 1008, w: 252, h: 64, color: "#FFFFFF", size: 34, weight: 800, sample: "دونالد ترامب" },
     { id: "title", label: "صفة المتحدث", x: 360, y: 1090, w: 292, h: 50, color: "#C9CDD6", size: 28, weight: 800, sample: "الرئيس الأميركي" },
@@ -104,6 +109,10 @@ export const NEWS_TEMPLATES: AnyNewsTemplate[] = [BREAKING_4x5, URGENT_RED_4x5, 
 
 export function isGraphicTemplate(template: AnyNewsTemplate): template is GraphicNewsTemplate {
   return "background" in template;
+}
+
+export function hasPhotoArea(template: AnyNewsTemplate): boolean {
+  return !isGraphicTemplate(template) || Boolean(template.photo);
 }
 
 export function templateThumbnail(template: AnyNewsTemplate): string {

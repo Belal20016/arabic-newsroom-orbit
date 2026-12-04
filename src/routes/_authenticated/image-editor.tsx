@@ -16,6 +16,7 @@ import {
   BREAKING_4x5,
   NEWS_TEMPLATES,
   fitHeadline,
+  hasPhotoArea,
   isGraphicTemplate,
   templateThumbnail,
   type AnyNewsTemplate,
@@ -78,6 +79,20 @@ async function render(canvas: HTMLCanvasElement, s: Settings, template: AnyNewsT
     // Every fixed element comes from the reconstructed original artwork.
     const background = await loadImage(template.background.src);
     ctx.drawImage(background, 0, 0, template.design.w, template.design.h);
+    if (template.photo && s.photo) {
+      const [photo, logo] = await Promise.all([loadImage(s.photo), template.logo ? loadImage(template.logo.src) : Promise.resolve(null)]);
+      const b = template.photo;
+      const cover = Math.max(b.w / photo.width, b.h / photo.height) * s.zoom;
+      const dw = photo.width * cover, dh = photo.height * cover;
+      const dx = b.x + (b.w - dw) / 2 + ((dw - b.w) / 2) * s.offsetX;
+      const dy = b.y + (b.h - dh) / 2 + ((dh - b.h) / 2) * s.offsetY;
+      ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
+      ctx.drawImage(photo, dx, dy, dw, dh); ctx.restore();
+      if (logo && template.logo) {
+        const L = template.logo; const lh = L.w * (logo.height / logo.width);
+        ctx.drawImage(logo, L.x, L.y + (L.h - lh) / 2, L.w, lh);
+      }
+    }
   } else {
     const [photo, footer, badge, logo] = await Promise.all([
       loadImage(s.photo),
@@ -153,6 +168,7 @@ function ImageEditor() {
   const [usedSize, setUsedSize] = useState<number | null>(null);
   const activeTemplate = NEWS_TEMPLATES.find((template) => template.id === s.templateId) ?? BREAKING_4x5;
   const graphicTemplate = isGraphicTemplate(activeTemplate);
+  const photoEditable = hasPhotoArea(activeTemplate);
   const set = <K extends keyof Settings>(key: K, v: Settings[K]) => setS((c) => ({ ...c, [key]: v }));
   const objectUrl = useRef<string | null>(null);
   useEffect(() => () => { if (objectUrl.current) URL.revokeObjectURL(objectUrl.current); }, []);
@@ -175,6 +191,7 @@ function ImageEditor() {
         size: template.headline.defaultSize,
         lineHeight: template.headline.defaultLineHeight,
         extras: {},
+        ...(template.id === previous?.id ? {} : { photo: isGraphicTemplate(template) ? "" : BREAKING_4x5.samplePhoto, zoom: 1, offsetX: 0, offsetY: 0 }),
       };
     });
     setUsedSize(null);
@@ -198,7 +215,7 @@ function ImageEditor() {
   // Drag on the preview to pan the photo in templates that have a photo area.
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (graphicTemplate) return;
+    if (!photoEditable) return;
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     drag.current = { x: e.clientX, y: e.clientY, ox: s.offsetX, oy: s.offsetY };
   };
@@ -262,13 +279,13 @@ function ImageEditor() {
           <canvas
             ref={canvasRef}
             aria-label="معاينة التصميم"
-            className={cn("mx-auto block h-auto w-full max-w-[520px] rounded-lg shadow-lg", !graphicTemplate && "cursor-grab touch-none active:cursor-grabbing")}
+            className={cn("mx-auto block h-auto w-full max-w-[520px] rounded-lg shadow-lg", photoEditable && "cursor-grab touch-none active:cursor-grabbing")}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={() => (drag.current = null)}
             onPointerCancel={() => (drag.current = null)}
           />
-          {!graphicTemplate && <p className="mt-3 flex items-center justify-center gap-1 text-xs text-muted-foreground"><Move className="size-3.5" /> اسحب الصورة لتحريكها داخل منطقة الصورة</p>}
+          {photoEditable && <p className="mt-3 flex items-center justify-center gap-1 text-xs text-muted-foreground"><Move className="size-3.5" /> اسحب الصورة لتحريكها داخل منطقة الصورة</p>}
         </section>
 
         <aside className="space-y-5">
@@ -300,7 +317,7 @@ function ImageEditor() {
             </section>
           ) : null}
 
-          {!graphicTemplate && (
+          {photoEditable && (
             <section className="space-y-3 rounded-xl border border-border bg-card p-5">
               <h2 className="font-semibold">الصورة</h2>
               <Button className="w-full bg-gradient-primary" disabled={gen.isPending || s.headline.trim().length < 5} onClick={() => gen.mutate()}>
