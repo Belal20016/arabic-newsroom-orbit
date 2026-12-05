@@ -31,3 +31,4 @@ use the editor.
 
 - Access: only rows in public.team_members (admin/editor) reach data; policies use is_team_member()/is_admin(). Every server function calls assertTeamMember (src/lib/team.server.ts). Why: private newsroom, no public signup.
 - Author/uploader/actor fields are stamped by DB triggers from auth.uid(); never send them from the browser.
+- PWA: manifest-only install (no service worker). Why: preview safety; offline not requested.
