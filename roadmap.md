@@ -1,7 +1,6 @@
 # Current tasks
 
-- [x] Reconstruct the uploaded design as a fixed background with its original headline removed.
-- [x] Register the new 4:5 template without changing the existing breaking-news template.
-- [x] Add template selection, thumbnails, and editable RTL headline support to the existing editor.
-- [ ] Add focused tests and verify the build and editor flow.
-- [ ] Commit the completed changes.
+- [x] Set the Quote template output to 1080 × 1300 while preserving its visual identity.
+- [x] Blend the replaceable portrait naturally into the quote panel without distorting it.
+- [x] Add a soft cinematic luminous edge above the quote box.
+- [x] Verify the Quote template tests, export dimensions, and editor flow; commit the changes.

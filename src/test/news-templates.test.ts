@@ -35,5 +35,12 @@ describe("red urgent template", () => {
 });
 
 describe("quote template", () => {
-  it("preserves the uploaded design dimensions", () => expect(QUOTE_NAVY_4x5.output).toEqual({ w: 880, h: 1184 }));
+  it("exports every quote image at 1080 × 1300", () => expect(QUOTE_NAVY_4x5.output).toEqual({ w: 1080, h: 1300 }));
+  it("uses a proportional photo area without stretching the portrait", () => {
+    expect(QUOTE_NAVY_4x5.design).toEqual(QUOTE_NAVY_4x5.output);
+    expect(QUOTE_NAVY_4x5.photo).toEqual({ x: 0, y: 0, w: 1080, h: 656 });
+  });
+  it("blends the portrait and lights the quote boundary", () => {
+    expect(QUOTE_NAVY_4x5.portraitEffect).toEqual({ fadeHeight: 92, glowHeight: 20 });
+  });
 });

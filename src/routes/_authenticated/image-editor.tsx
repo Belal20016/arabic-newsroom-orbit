@@ -64,6 +64,44 @@ interface Settings {
   extras: Record<string, string>;
 }
 
+function applyPortraitEffect(
+  ctx: CanvasRenderingContext2D,
+  photo: { x: number; y: number; w: number; h: number },
+  effect: { fadeHeight: number; glowHeight: number },
+) {
+  const edge = photo.y + photo.h;
+
+  // Blend the portrait into the quote panel instead of leaving a hard pasted edge.
+  const blend = ctx.createLinearGradient(0, edge - effect.fadeHeight, 0, edge + 8);
+  blend.addColorStop(0, "rgba(10, 14, 22, 0)");
+  blend.addColorStop(0.55, "rgba(10, 14, 22, 0.12)");
+  blend.addColorStop(1, "rgba(10, 14, 22, 0.78)");
+  ctx.fillStyle = blend;
+  ctx.fillRect(photo.x, edge - effect.fadeHeight, photo.w, effect.fadeHeight + 8);
+
+  // A restrained cinematic halo and a fine luminous line above the quote box.
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const halo = ctx.createLinearGradient(0, edge - effect.glowHeight, 0, edge + effect.glowHeight);
+  halo.addColorStop(0, "rgba(157, 190, 232, 0)");
+  halo.addColorStop(0.5, "rgba(157, 190, 232, 0.16)");
+  halo.addColorStop(1, "rgba(157, 190, 232, 0)");
+  ctx.fillStyle = halo;
+  ctx.fillRect(photo.x, edge - effect.glowHeight, photo.w, effect.glowHeight * 2);
+
+  const light = ctx.createLinearGradient(photo.x, 0, photo.x + photo.w, 0);
+  light.addColorStop(0, "rgba(205, 222, 244, 0.08)");
+  light.addColorStop(0.18, "rgba(205, 222, 244, 0.48)");
+  light.addColorStop(0.5, "rgba(235, 242, 252, 0.82)");
+  light.addColorStop(0.82, "rgba(205, 222, 244, 0.48)");
+  light.addColorStop(1, "rgba(205, 222, 244, 0.08)");
+  ctx.fillStyle = light;
+  ctx.shadowColor = "rgba(157, 190, 232, 0.5)";
+  ctx.shadowBlur = 10;
+  ctx.fillRect(photo.x, edge - 1, photo.w, 2);
+  ctx.restore();
+}
+
 async function render(canvas: HTMLCanvasElement, s: Settings, template: AnyNewsTemplate) {
   const k = template.output.w / template.design.w;
   canvas.width = template.output.w;
@@ -73,6 +111,7 @@ async function render(canvas: HTMLCanvasElement, s: Settings, template: AnyNewsT
 
   await document.fonts.load(`${template.headline.weight} 60px "${template.headline.font}"`).catch(() => undefined);
   ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
   if (isGraphicTemplate(template)) {
@@ -92,6 +131,9 @@ async function render(canvas: HTMLCanvasElement, s: Settings, template: AnyNewsT
         const L = template.logo; const lh = L.w * (logo.height / logo.width);
         ctx.drawImage(logo, L.x, L.y + (L.h - lh) / 2, L.w, lh);
       }
+    }
+    if (template.photo && template.portraitEffect) {
+      applyPortraitEffect(ctx, template.photo, template.portraitEffect);
     }
   } else {
     const [photo, footer, badge, logo] = await Promise.all([

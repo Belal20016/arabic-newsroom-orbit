@@ -60,6 +60,8 @@ export interface GraphicNewsTemplate {
   /** Optional replaceable photo area; the logo is redrawn above a replaced photo. */
   photo?: Box;
   logo?: Box & { src: string };
+  /** Soft portrait-to-panel blend and luminous quote divider, in design pixels. */
+  portraitEffect?: { fadeHeight: number; glowHeight: number };
 }
 
 export interface ExtraText extends Box {
@@ -87,21 +89,22 @@ export const URGENT_RED_4x5: GraphicNewsTemplate = {
 };
 
 export type AnyNewsTemplate = NewsTemplate | GraphicNewsTemplate;
-/** Third template: quote card from the uploaded 880 × 1184 design (photo, quote marks and name box fixed). */
+/** Third template: the uploaded quote artwork, recomposed for a 1080 × 1300 export. */
 export const QUOTE_NAVY_4x5: GraphicNewsTemplate = {
   id: "arabi365-quote-navy-4x5",
   name: "ARABI365 Quote 4:5",
-  design: { w: 880, h: 1184 },
-  output: { w: 880, h: 1184 },
+  design: { w: 1080, h: 1300 },
+  output: { w: 1080, h: 1300 },
   background: { src: quoteNavyBackground.url },
-  headline: { x: 40, y: 660, w: 810, h: 200, color: "#FFFFFF", font: "Cairo", weight: 800, defaultSize: 46, minSize: 24, defaultLineHeight: 1.7 },
+  headline: { x: 49, y: 725, w: 994, h: 220, color: "#FFFFFF", font: "Cairo", weight: 800, defaultSize: 51, minSize: 26, defaultLineHeight: 1.7 },
   sampleHeadline: "النصر في متناول أيدينا في إيران وسيتحقق في الوقت الذي أريده أنا",
   thumbnail: quoteNavyThumbnail.url,
-  photo: { x: 0, y: 0, w: 880, h: 597 },
-  logo: { x: 668, y: 38, w: 178, h: 60, src: logo.url },
+  photo: { x: 0, y: 0, w: 1080, h: 656 },
+  logo: { x: 820, y: 42, w: 218, h: 66, src: logo.url },
+  portraitEffect: { fadeHeight: 92, glowHeight: 20 },
   extraTexts: [
-    { id: "name", label: "اسم المتحدث", x: 400, y: 1008, w: 228, h: 64, color: "#FFFFFF", size: 34, weight: 800, sample: "دونالد ترامب" },
-    { id: "title", label: "صفة المتحدث", x: 360, y: 1090, w: 292, h: 50, color: "#C9CDD6", size: 28, weight: 800, sample: "الرئيس الأميركي" },
+    { id: "name", label: "اسم المتحدث", x: 491, y: 1107, w: 280, h: 70, color: "#FFFFFF", size: 37, weight: 800, sample: "دونالد ترامب" },
+    { id: "title", label: "صفة المتحدث", x: 442, y: 1197, w: 358, h: 55, color: "#C9CDD6", size: 31, weight: 800, sample: "الرئيس الأميركي" },
   ],
 };
 
