@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, ImageUp, LayoutTemplate, Move, RotateCcw, Sparkles } from "lucide-react";
+import { Archive, Download, ImageUp, LayoutTemplate, Move, RotateCcw, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -62,6 +62,8 @@ interface Settings {
   lineHeight: number;
   autoFit: boolean;
   extras: Record<string, string>;
+  /** Optional disclosure tag drawn top-left; none by default. */
+  tag?: "ai" | "archive" | null;
 }
 
 function applyPortraitEffect(
@@ -99,6 +101,40 @@ function applyPortraitEffect(
   ctx.shadowColor = "rgba(157, 190, 232, 0.5)";
   ctx.shadowBlur = 10;
   ctx.fillRect(photo.x, edge - 1, photo.w, 2);
+  ctx.restore();
+}
+
+const TAG_TEXT = { ai: "مولّد بالذكاء الاصطناعي", archive: "صورة أرشيفية" } as const;
+
+// Small translucent black tag in the top-left corner, vertically aligned with the logo.
+function drawTag(ctx: CanvasRenderingContext2D, template: AnyNewsTemplate, tag: "ai" | "archive") {
+  const W = template.design.w;
+  const fs = Math.round(W * 0.022);
+  const padX = fs * 0.8, gap = fs * 0.45, icon = fs * 1.05, h = fs * 2.1;
+  ctx.save();
+  ctx.font = `600 ${fs}px "IBM Plex Sans Arabic", sans-serif`;
+  const tw = ctx.measureText(TAG_TEXT[tag]).width;
+  const w = padX * 2 + icon + gap + tw;
+  const L = template.logo;
+  const x = L ? Math.max(W * 0.03, W - L.x - L.w) : W * 0.04;
+  const y = L ? L.y + L.h / 2 - h / 2 : W * 0.04;
+  ctx.fillStyle = "rgba(0,0,0,0.6)";
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.18)"; ctx.lineWidth = Math.max(1, fs * 0.06); ctx.stroke();
+  // Icon on the right (RTL start), text to its left.
+  const cx = x + w - padX - icon / 2, cy = y + h / 2, r = icon / 2;
+  ctx.fillStyle = "#fff"; ctx.strokeStyle = "#fff";
+  if (tag === "ai") {
+    const star = (sx: number, sy: number, R: number) => { ctx.beginPath(); ctx.moveTo(sx, sy - R); ctx.quadraticCurveTo(sx, sy, sx + R, sy); ctx.quadraticCurveTo(sx, sy, sx, sy + R); ctx.quadraticCurveTo(sx, sy, sx - R, sy); ctx.quadraticCurveTo(sx, sy, sx, sy - R); ctx.fill(); };
+    star(cx - r * 0.15, cy + r * 0.1, r * 0.85); star(cx + r * 0.6, cy - r * 0.6, r * 0.38);
+  } else {
+    ctx.lineWidth = Math.max(1.5, fs * 0.1); ctx.lineJoin = "round";
+    ctx.strokeRect(cx - r * 0.9, cy - r * 0.75, r * 1.8, r * 0.5);
+    ctx.strokeRect(cx - r * 0.75, cy - r * 0.25, r * 1.5, r);
+    ctx.beginPath(); ctx.moveTo(cx - r * 0.3, cy + r * 0.2); ctx.lineTo(cx + r * 0.3, cy + r * 0.2); ctx.stroke();
+  }
+  ctx.direction = "rtl"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  ctx.fillText(TAG_TEXT[tag], cx - r - gap, cy + fs * 0.05);
   ctx.restore();
 }
 
@@ -190,6 +226,9 @@ async function render(canvas: HTMLCanvasElement, s: Settings, template: AnyNewsT
       ctx.fillText(text, t.x + t.w, t.y + t.h / 2);
     }
   }
+
+  // 5. Optional disclosure tag, part of the exported PNG.
+  if (s.tag) drawTag(ctx, template, s.tag);
   return size;
 }
 
@@ -360,6 +399,18 @@ function ImageEditor() {
               ))}
             </section>
           ) : null}
+
+          <section className="space-y-3 rounded-xl border border-border bg-card p-5">
+            <h2 className="font-semibold">تصنيف الصورة <span className="text-xs font-normal text-muted-foreground">(اختياري)</span></h2>
+            <div className="grid grid-cols-2 gap-2">
+              {([["ai", "مولّد بالذكاء الاصطناعي", Sparkles], ["archive", "صورة أرشيفية", Archive]] as const).map(([id, label, Icon]) => (
+                <Button key={id} type="button" variant="outline" aria-pressed={s.tag === id} className={cn("h-auto whitespace-normal py-2 text-xs", s.tag === id && "border-primary bg-primary/15 text-foreground")} onClick={() => set("tag", s.tag === id ? null : id)}>
+                  <Icon className="size-4 shrink-0" /> {label}
+                </Button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">تظهر علامة صغيرة أعلى يسار الصورة. اضغط الخيار مرة أخرى لإلغائه.</p>
+          </section>
 
           {photoEditable && (
             <section className="space-y-3 rounded-xl border border-border bg-card p-5">
